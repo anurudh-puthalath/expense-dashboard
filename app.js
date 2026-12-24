@@ -1,7 +1,8 @@
 import { CLIENT_ID } from './config.js';
-import { build, counts, daysIn, todayIso } from './model.js';
+import { build, counts, daysIn, groupOf, todayIso } from './model.js';
 import { loadGoogle, signIn, signOut, signedIn, sheetIdFrom, read } from './sheet.js';
 import { blocks, level, sea } from './ocean.js';
+import { dive } from './dive.js';
 import { sampleRaw, DEMO_TODAY } from './sample.js';
 
 let days=null, water=null, poured='';
@@ -14,14 +15,36 @@ const P={home:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',list:'<path d="M5 6h14M
 Food:'<path d="M4 9h16l-1.500 11h-13zM8 9l3-5M16 9l-3-5"/>',Transport:'<rect x="5" y="4" width="14" height="13" rx="3"/><path d="M5 11h14M8 17l-2 3M16 17l2 3"/>',Fun:'<path d="M4 7h16v3.500a1.500 1.500 0 000 3V17H4v-3.500a1.500 1.500 0 000-3zM14 7v10"/>','Personal + products':'<path d="M8 4l-5 3 2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 01-8 0z"/>',Rent:'<path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/>',Utilities:'<path d="M13 3L5 13.500h6L10 21l8-10.500h-6z"/>',Subscriptions:'<path d="M4 12a8 8 0 0114-5l2 2M20 4v5h-5M20 12a8 8 0 01-14 5l-2-2M4 20v-5h5"/>'};
 const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]||P.list}</svg>`;
 const TABS=[['overview','Overview','home'],['spends','Spends','list'],['owed','Owed','people'],['plan','Plan','flag']];
-const S={month:'',view:'overview',q:'',cat:'',day:0,open:''};
-const inB=m=>D.rows.filter(r=>r.month===m&&counts(r));
+const S={month:'',view:'overview',q:'',cat:'',day:0,open:'',all:false};
+const GROUPS=[['day','Day to day'],['fixed','Fixed bills'],['one','Trips and one-offs']];
+const inM=m=>D.rows.filter(r=>r.month===m),inB=m=>D.rows.filter(r=>r.month===m&&counts(r));
 const byDay=m=>{const a=Array(dim(m)+1).fill(0);inB(m).forEach(r=>a[r.day]+=r.share);return a};
+// Each day's full spend, and how much of it is in each group.
+const fullDays=m=>{const a=Array.from({length:dim(m)+1},()=>({day:0,fixed:0,one:0,all:0}));inM(m).forEach(r=>{const d=a[r.day];d[groupOf(r)]+=r.share;d.all+=r.share});return a};
+const running=a=>{const t={day:0,fixed:0,one:0,all:0};return a.map(d=>{for(const k in t)t[k]+=d[k];return{...t}})};
 const cum=m=>{let t=0;return byDay(m).map(v=>t+=v)};
 function stats(m){const n=dim(m),live=m===D.today.slice(0,7),now=live?+D.today.slice(8):n,spent=sum(inB(m),r=>r.share),limit=D.limitOf(m),left=limit-spent,days=n-now+1,end=live?spent/now*n:spent;return{n,limit,live,now,spent,left,days,avg:spent/now,end}}
 
+const awayNote=m=>{const a=D.awayIn(m);return a.length?`Not in this total: ${a.map(b=>`${b.name} ${rs(b.amount)}`).join(', ')}. ${a.length===1?'It is':'They are'} paid from an account your Sheet doesn't see.`:''};
 function hero(){
   $('sample').hidden=!demo;
+  for(const b of $('switch').children)b.setAttribute('aria-pressed',!!b.dataset.all===S.all);
+  if(S.all)heroAll();else heroDay();
+}
+function heroAll(){
+  const m=S.month,s=stats(m),p=prev(m),d=fullDays(m),t=running(d)[s.now],was=p&&running(fullDays(p))[s.live?Math.min(s.now,dim(p)):dim(p)].all;
+  $('h1').innerHTML=`${s.live?'You have spent':'You spent'} <b>${rs(t.all)}</b> ${s.live?`so far in ${long(m)}`:`in ${long(m)}`}`;
+  const gap=t.all-was;
+  $('verdict').textContent=p?`That is ${rs(Math.abs(gap))} ${gap<0?'less':'more'} than ${long(p)}${s.live?` had reached by day ${Math.min(s.now,dim(p))}`:''}.`:'Your share of every spend, bills included.';
+  $('facts').innerHTML=GROUPS.map(([k,n])=>`<div><dt><i class="sw g-${k}"></i>${n}</dt><dd>${rs(t[k])}</dd></div>`).join('');
+  $('away').textContent=awayNote(m);
+  // Measured against the biggest day without bills, so one rent day doesn't make the rest look empty.
+  const usual=Math.max(...d.map(x=>x.fixed+x.one>0?0:x.all));
+  calendar(m,s,d.map(x=>x.all),usual,d.map(x=>x.fixed+x.one>0),', includes a bill or one-off');
+  $('key').textContent="The water shows each day's full spend in ₹. Coral days include a fixed bill or a one-off. Tap a day to see its spends.";
+}
+function heroDay(){
+  $('away').textContent='';
   const m=S.month,s=stats(m),even=s.limit/s.n,d=byDay(m),out=s.end-s.limit;
   if(s.live){
     $('h1').innerHTML=s.left>0?`You can spend <b>${rs(Math.floor(s.left/s.days))}</b> a day until ${s.n} ${short(m)}`:`You are over by <b>${rs(-s.left)}</b> with ${s.days} ${s.days===1?'day':'days'} left`;
@@ -31,14 +54,17 @@ function hero(){
     $('verdict').textContent=`You averaged ${rs(s.avg)} a day. The limit allowed ${rs(even)}.`;
   }
   $('facts').innerHTML=[['Spent',rs(s.spent)],['Limit',rs(s.limit)],s.live?['Left',rs(s.left)]:['Spends',inB(m).length]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
-  const lead=(new Date(+m.slice(0,4),mi(m),1).getDay()+6)%7;
-  const say=v=>v>=99999.5?Math.round(v/1000)+'k':Math.round(v).toLocaleString('en-IN');
-  $('cal').innerHTML='<canvas aria-hidden="true"></canvas>'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span>${x}</span>`).join('')+'<span></span>'.repeat(lead)+d.slice(1).map((v,i)=>{const n=i+1;if(n>s.now)return`<div class="day next"><em>${n}</em></div>`;
-    return`<button class="day${v>even?' over':''}" data-day="${n}" aria-label="${n} ${long(m)}, ${rs(v)} spent${v>even?', over the daily share':''}"><em>${n}</em><b>${say(v)}</b></button>`}).join('');
-  days?.stop();
-  days=blocks($('cal'),[...$('cal').querySelectorAll('.day')].map((el,i)=>({el,level:level(d[i+1],even),over:d[i+1]>even,today:s.live&&i+1===s.now,next:i+1>s.now})),dark,poured!==m);
-  poured=m;
+  calendar(m,s,d,even,d.map(v=>v>even),', over the daily share');
   $('key').textContent=`The water shows each day's spend in ₹. Gold days went over ${rs(even)}, an even share of the limit. Tap a day to see its spends.`;
+}
+function calendar(m,s,d,share,hot,why){
+  const lead=(new Date(+m.slice(0,4),mi(m),1).getDay()+6)%7;
+  const say=v=>v>=9999.5?+(v/1000).toFixed(1)+'k':Math.round(v).toLocaleString('en-IN');
+  $('cal').innerHTML='<canvas aria-hidden="true"></canvas>'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span>${x}</span>`).join('')+'<span></span>'.repeat(lead)+d.slice(1).map((v,i)=>{const n=i+1;if(n>s.now)return`<div class="day next"><em>${n}</em></div>`;
+    return`<button class="day${hot[n]?' over':''}" data-day="${n}" aria-label="${n} ${long(m)}, ${rs(v)} spent${hot[n]?why:''}"><em>${n}</em><b>${say(v)}</b></button>`}).join('');
+  days?.stop();
+  days=blocks($('cal'),[...$('cal').querySelectorAll('.day')].map((el,i)=>({el,level:level(d[i+1],share),over:hot[i+1],today:s.live&&i+1===s.now,next:i+1>s.now})),look,poured!==m+S.all);
+  poured=m+S.all;
 }
 
 const row=(r,sub)=>`<li><button class="row" data-open="${r.id}" aria-expanded="${S.open===r.id}">${ic(r.category)}<span><strong>${esc(r.merchant)}</strong><small>${esc(sub||r.item||r.category)}</small></span><span class="r"><span class="num">${rs(r.share)}</span>${r.amount-r.share>=.5?`<small>of ${rs(r.amount)}</small>`:''}</span></button>${S.open===r.id?`<dl class="more">${[['Category',r.category],['Paid with',r.account],['Item',r.item||'Not filled in'],['Split',r.split>1?r.split+' ways':r.amount-r.share>=.5?"Friend's spend":'Just you'],['Monthly limit',r.bucket?`Not counted (${r.bucket})`:counts(r)?'Counted':'Not counted (fixed bill)']].map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>`:''}</li>`;
@@ -60,12 +86,22 @@ const goals=()=>D.goals.length?D.goals.map(g=>{
   return`<div class="goal"><div class="t"><strong>${esc(g.name)}</strong><span><span class="num">${g.have===null?'?':rs(g.have)}</span> <span class="soft">of ${rs(g.want)}</span></span></div><div class="bar"><i style="width:${Math.max(0,Math.min(100,(g.have||0)/g.want*100))}%"></i></div><p>${say}</p></div>`}).join(''):'<p class="notice">Add a goal in the Goals tab of your Sheet.</p>';
 const owed=()=>sum(D.friends,f=>f.total), nameOf=f=>f.who||'Name not filled in';
 
+const legendAll=(m,p)=>GROUPS.map(([k,n])=>`<span><i class="sw g-${k}"></i>${n}</span>`).join('')+(p?`<span><i class="g"></i>${long(p)} total</span>`:'');
+const paceAll=(m,p,s)=>{const c=running(fullDays(m)),pc=p&&running(fullDays(p));return`<section class="card w"><div class="head"><h2>How the month added up</h2></div><div class="legend">${legendAll(m,p)}</div><div id="plot"></div>
+<details class="tbl"><summary>Show as a table</summary><div class="scroll"><table><thead><tr><th>Day</th>${GROUPS.map(g=>`<th>${g[1]}</th>`).join('')}<th>Total</th>${p?`<th>${short(p)} total</th>`:''}</tr></thead><tbody>${c.slice(1).map((v,i)=>`<tr><td>${i+1}</td>${[...GROUPS.map(g=>g[0]),'all'].map(k=>`<td>${i+1<=s.now?rs(v[k]):''}</td>`).join('')}${p?`<td>${pc[i+1]?rs(pc[i+1].all):''}</td>`:''}</tr>`).join('')}</tbody></table></div></details></section>`};
+function splitAll(m){
+  const l=inM(m),total=sum(l,r=>r.share);
+  if(!total)return'<section class="card"><div class="head"><h2>Where it all went</h2></div><p class="notice">Nothing spent yet this month.</p></section>';
+  const part=GROUPS.map(([k,n])=>{const a=l.filter(r=>groupOf(r)===k),by={};a.forEach(r=>{const c=k==='one'?r.bucket:r.category;by[c]=(by[c]||0)+r.share});return{k,n,t:sum(a,r=>r.share),by:Object.entries(by).sort((x,y)=>y[1]-x[1])}}).filter(g=>g.t>0);
+  return`<section class="card"><div class="head"><h2>Where it all went</h2><span class="num">${rs(total)}</span></div><div class="split" aria-hidden="true">${part.map(g=>`<i class="g-${g.k}" style="flex:${g.t}"></i>`).join('')}</div>${part.map(g=>`<h3 class="grp"><i class="sw g-${g.k}"></i>${g.n}<span class="soft">${g.t/total<.005?'under 1':Math.round(g.t/total*100)}%</span><span class="num">${rs(g.t)}</span></h3><ul>${g.by.map(([c,v])=>`<li>${g.k==='one'?`<div class="cat plain">${ic(c)}<span>${esc(c)}</span><span class="num">${rs(v)}</span></div>`:`<button class="cat plain" data-cat="${esc(c)}">${ic(c)}<span>${esc(c)}</span><span class="num">${rs(v)}</span></button>`}</li>`).join('')}</ul>`).join('')}</section>`;
+}
+
 const V={
 overview(){const m=S.month,p=prev(m),s=stats(m);
 return`<div class="grid">
-<section class="card w"><div class="head"><h2>Spending pace</h2></div><div class="legend"><span><i></i>${long(m)}</span>${s.live?'<span><i class="d"></i>If you keep this pace</span>':''}${p?`<span><i class="g"></i>${long(p)}</span>`:''}</div><div id="plot"></div>
+${S.all?paceAll(m,p,s)+splitAll(m):`<section class="card w"><div class="head"><h2>Spending pace</h2></div><div class="legend"><span><i></i>${long(m)}</span>${s.live?'<span><i class="d"></i>If you keep this pace</span>':''}${p?`<span><i class="g"></i>${long(p)}</span>`:''}</div><div id="plot"></div>
 <details class="tbl"><summary>Show as a table</summary><div class="scroll"><table><thead><tr><th>Day</th><th>${short(m)} total</th>${p?`<th>${short(p)} total</th>`:''}</tr></thead><tbody>${cum(m).slice(1).map((v,i)=>`<tr><td>${i+1}</td><td>${i+1<=s.now?rs(v):''}</td>${p?`<td>${cum(p)[i+1]===undefined?'':rs(cum(p)[i+1])}</td>`:''}</tr>`).join('')}</tbody></table></div></details></section>
-<section class="card"><div class="head"><h2>Category limits</h2></div><ul>${cats(m)}</ul>${capNote(m)}${outside(m)}</section>
+<section class="card"><div class="head"><h2>Category limits</h2></div><ul>${cats(m)}</ul>${capNote(m)}${outside(m)}</section>`}
 <section class="card w"><div class="head"><h2>Latest spends</h2><button class="link" data-go="spends">See all</button></div><ul>${D.rows.filter(r=>r.month===m).sort((a,b)=>b.day-a.day).slice(0,5).map(r=>row(r,dateOf(r)+(r.item?', '+r.item:''))).join('')}</ul></section>
 <section class="card"><div class="head"><h2>Coming up</h2><span class="num">${rs(sum(soon(),b=>b.amount))}</span></div>${bills()}</section>
 <section class="card"><div class="head"><h2>Friends owe you</h2><button class="link" data-go="owed">See why</button></div><p class="big">${rs(owed())}</p><ul style="margin-top:8px">${D.friends.slice(0,5).map(f=>`<li><div class="row two"><strong>${esc(nameOf(f))}</strong><span class="num">${rs(f.total)}</span></div></li>`).join('')}</ul></section>
@@ -81,7 +117,32 @@ function rows(){
   $('rows').innerHTML=days.length?days.map(d=>{const l=a.filter(r=>r.day===d);return`<div class="dayhead"><span>${d} ${short(S.month)}</span><span class="num">${rs(sum(l,r=>r.share))}</span></div><ul>${l.map(r=>row(r)).join('')}</ul>`}).join(''):`<p class="empty">${S.day&&!q&&!S.cat?`Nothing spent on ${S.day} ${short(S.month)}.`:'No spends match. Clear the search or pick another category.'}</p>`;
 }
 
+// A round step that gives at most five gridlines above zero.
+const stepFor=v=>[1000,2000,5000,10000,20000,50000,100000,200000,500000].find(s=>v/s<=5)||1e6;
+function hover(el,{L,R,T,H,B,W,days,x},say){
+  const svg=el.firstChild,tip=$('tip'),hair=$('hair');
+  svg.onpointermove=svg.onpointerdown=e=>{const d=Math.max(1,Math.min(days,Math.round((e.clientX-svg.getBoundingClientRect().left-L)/(W-L-R)*(days-1))+1));
+    hair.setAttribute('x1',x(d));hair.setAttribute('x2',x(d));hair.setAttribute('visibility','visible');
+    tip.innerHTML=`Day ${d}`+say(d);
+    tip.hidden=false;tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,x(d)+(x(d)>W/2?-tip.offsetWidth-10:10)))+'px'};
+  svg.onpointerleave=()=>{tip.hidden=true;hair.setAttribute('visibility','hidden')};
+}
+function plotAll(){
+  const el=$('plot'),W=el.clientWidth;if(!W)return;
+  const H=W>520?400:270,L=52,R=60,T=22,B=26,m=S.month,p=prev(m),s=stats(m),c=running(fullDays(m)),pc=p&&running(fullDays(p)),days=Math.max(s.n,p?dim(p):0);
+  const most=Math.max(c[s.now].all,p?pc.at(-1).all:0,1)*1.06,step=stepFor(most),top=Math.ceil(most/step)*step,x=d=>L+(d-1)/(days-1)*(W-L-R),y=v=>H-B-v/top*(H-T-B),at=(d,v)=>x(d).toFixed(1)+' '+y(v).toFixed(1);
+  let g='';for(let v=0;v<=top;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v.toLocaleString('en-IN')}</text>`;
+  [1,8,15,22,days].forEach(d=>g+=`<text x="${x(d)}" y="${H-6}" text-anchor="${d===1?'start':d===days?'end':'middle'}">${d}</text>`);
+  const seen=Array.from({length:s.now},(_,i)=>i+1),base=Array(s.now+1).fill(0);
+  GROUPS.forEach(([k])=>{const low=[...base];seen.forEach(d=>base[d]+=c[d][k]);if(c[s.now][k]>0)g+=`<path class="fill g-${k}" d="M${seen.map(d=>at(d,base[d])).join('L')}L${[...seen].reverse().map(d=>at(d,low[d])).join('L')}Z"/>`});
+  if(p)g+=`<path d="M${pc.slice(1).map((v,i)=>at(i+1,v.all)).join('L')}" fill="none" stroke="var(--ghost)" stroke-width="2" stroke-linejoin="round"/>`+(s.now<days-6||Math.abs(y(pc.at(-1).all)-y(c[s.now].all))>15?`<text x="${x(days)+8}" y="${y(pc.at(-1).all)+4}">${rs(pc.at(-1).all)}</text>`:'');
+  const end=c[s.now].all,flip=x(s.now)>W-R-70&&s.now<days;
+  g+=`<circle cx="${x(s.now)}" cy="${y(end)}" r="5" fill="var(--ink)" stroke="var(--card)" stroke-width="2"/><text class="v" x="${x(s.now)+(flip?0:8)}" y="${y(end)+(flip?-12:p&&s.now<days?-14:4)}"${flip?' text-anchor="end"':''}>${rs(end)}</text><line id="hair" y1="${T}" y2="${H-B}" stroke="var(--ink)" visibility="hidden"/>`;
+  el.innerHTML=`<svg style="height:${H}px" viewBox="0 0 ${W} ${H}" role="img" aria-label="Full running total for ${long(m)}: ${rs(end)} by day ${s.now}. ${GROUPS.map(([k,n])=>`${n} ${rs(c[s.now][k])}`).join(', ')}">${g}</svg><div id="tip" hidden></div>`;
+  hover(el,{L,R,T,H,B,W,days,x},d=>(d<=s.now?GROUPS.map(([k,n])=>`<br>${n} ${rs(c[d][k])}`).join('')+`<br><b>Total ${rs(c[d].all)}</b>`:'')+(p&&pc[d]?`<br>${short(p)} total ${rs(pc[d].all)}`:''));
+}
 function plot(){
+  if($('plot')&&S.all)return plotAll();
   const el=$('plot');if(!el)return;const W=el.clientWidth;if(!W)return;
   const H=270,L=46,R=56,T=22,B=26,m=S.month,p=prev(m),s=stats(m),c=cum(m),pc=p&&cum(p),days=Math.max(s.n,p?dim(p):0);
   const top=Math.ceil(Math.max(s.limit,s.end,p?pc.at(-1):0)*1.06/2000)*2000,x=d=>L+(d-1)/(days-1)*(W-L-R),y=v=>H-B-v/top*(H-T-B);
@@ -94,18 +155,15 @@ function plot(){
   if(s.live)g+=`<path d="M${x(s.now)} ${y(s.spent)}L${x(s.n)} ${y(s.end)}" stroke="var(--mark)" stroke-width="3" stroke-dasharray=".1 6" stroke-linecap="round"/><text class="v" x="${x(days)+8}" y="${y(s.end)+4}">${rs(s.end)}</text>`;
   g+=`<circle cx="${x(s.now)}" cy="${y(s.spent)}" r="5" fill="var(--mark)" stroke="var(--card)" stroke-width="2"/><text class="v" x="${x(s.now)+8}" y="${y(s.spent)+(s.live?20:4)}">${rs(s.spent)}</text><line id="hair" y1="${T}" y2="${H-B}" stroke="var(--ink)" visibility="hidden"/>`;
   el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Running total for ${long(m)}: ${rs(s.spent)} by day ${s.now}, against a limit of ${rs(s.limit)}">${g}</svg><div id="tip" hidden></div>`;
-  const svg=el.firstChild,tip=$('tip'),hair=$('hair');
-  const off=()=>{tip.hidden=true;hair.setAttribute('visibility','hidden')};
-  svg.onpointermove=svg.onpointerdown=e=>{const d=Math.max(1,Math.min(days,Math.round((e.clientX-svg.getBoundingClientRect().left-L)/(W-L-R)*(days-1))+1));
-    hair.setAttribute('x1',x(d));hair.setAttribute('x2',x(d));hair.setAttribute('visibility','visible');
-    tip.innerHTML=`Day ${d}`+(d<=s.now?`<br>${short(m)} ${rs(c[d])}`:s.live&&d<=s.n?`<br>At this pace ${rs(s.avg*d)}`:'')+(p&&pc[d]!==undefined?`<br>${short(p)} ${rs(pc[d])}`:'');
-    tip.hidden=false;tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,x(d)+(x(d)>W/2?-tip.offsetWidth-10:10)))+'px'};
-  svg.onpointerleave=off;
+  hover(el,{L,R,T,H,B,W,days,x},d=>(d<=s.now?`<br>${short(m)} ${rs(c[d])}`:s.live&&d<=s.n?`<br>At this pace ${rs(s.avg*d)}`:'')+(p&&pc[d]!==undefined?`<br>${short(p)} ${rs(pc[d])}`:''));
 }
 const ro=new ResizeObserver(()=>plot());
 
+// The Overview turns deep-sea violet while it shows everything.
+function depth(){document.documentElement.toggleAttribute('data-deep',!!D&&S.all&&S.view==='overview');days?.repaint();water?.repaint()}
 function draw(){
   if(!D)return gate();
+  depth();
   $('gate').hidden=true;$('view').hidden=$('tabs').hidden=false;
   $('hero').hidden=S.view!=='overview';
   $('month').hidden=S.view==='owed'||S.view==='plan';
@@ -120,6 +178,7 @@ const foot=()=>`${D.noFixed?'<p class="notice">The fixed bills list on the Summa
 const saved=()=>{try{return localStorage.getItem('spend-sheet')||''}catch(e){return''}};
 let sheetId=saved(), busy='', err='';
 function gate(){
+  depth();
   $('gate').hidden=false;for(const i of['hero','view','tabs','month'])$(i).hidden=true;
   const need=!sheetId,ready=!!CLIENT_ID;
   $('gate').innerHTML=`<h1>See what you can spend today</h1><p>${ready?'Sign in with Google and this page reads your spend tracker Sheet. It can only read, and your numbers stay between your browser and Google.':'Google sign-in is not set up yet. You can look around with sample numbers.'}</p>${err?`<p class="err" role="alert">${esc(err)}</p>`:''}${ready&&need?'<label for="link">Link to your Sheet<input id="link" type="url" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/..."></label>':''}<div class="act">${ready?`<button class="go" id="in"${busy?' disabled':''}>${busy||'Sign in with Google'}</button>`:''}<button id="demo">Try sample numbers</button>${ready&&!need?'<button id="change">Use another Sheet</button>':''}</div>`;
@@ -149,7 +208,7 @@ function start(){
   if(el){sheetId=sheetIdFrom(el.value);if(!sheetId){const v=el.value;err='Paste the full link of your Sheet, from the address bar.';gate();$('link').value=v;$('link').focus();return}}
   err='';load();
 }
-function leave(){if(!demo)signOut();D=null;demo=false;err='';S.q=S.cat=S.open='';S.day=0;gate();scrollTo(0,0)}
+function leave(){if(!demo)signOut();D=null;demo=false;err='';S.q=S.cat=S.open='';S.day=0;S.all=false;gate();scrollTo(0,0)}
 
 function go(v){S.open='';if(location.hash.slice(1)===v){S.view=v;draw()}else location.hash=v;scrollTo(0,0)}
 const route=()=>{const h=location.hash.slice(1);S.view=Object.hasOwn(V,h)?h:'overview';draw()};
@@ -161,6 +220,7 @@ document.addEventListener('click',e=>{
   else if(b.id==='change'){sheetId='';err='';gate();$('link').focus()}
   else if(b.id==='refresh')load();
   else if(b.id==='out')leave();
+  else if(d.all!==undefined){const all=!!d.all;if(all!==S.all){S.all=all;S.open='';for(const x of $('switch').children)x.setAttribute('aria-pressed',x===b);dive($('dive'),all,draw,[$('hero'),$('view')])}}
   else if(d.go){S.q=S.cat='';S.day=0;go(d.go)}
   else if(d.day){S.q=S.cat='';S.day=+d.day;go('spends')}
   else if(d.cat){S.q='';S.day=0;S.cat=d.cat;go('spends')}
@@ -171,10 +231,11 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;rows()}});
 document.addEventListener('change',e=>{if(e.target.id==='cat'){S.cat=e.target.value;rows()}if(e.target.id==='month'){S.month=e.target.value;S.day=0;S.open='';draw()}});
 const mq=matchMedia('(prefers-color-scheme:dark)'),dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':mq.matches};
+const look=()=>(document.documentElement.hasAttribute('data-deep')?'deep-':'')+(dark()?'night':'day');
 const icon=()=>{$('theme').innerHTML=ic(dark()?'sun':'moon');days?.repaint();water?.repaint();$('theme').setAttribute('aria-label',`Switch to ${dark()?'light':'dark'} mode`)};
 mq.addEventListener('change',icon);new MutationObserver(icon).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='link')start()});
-water=sea(document.querySelector('.band'),dark);
+water=sea(document.querySelector('.band'),look);
 icon();gate();
 // Load Google's script early, so the sign-in window opens straight from the tap.
 if(CLIENT_ID)loadGoogle().catch(e=>{err=e.message;if(!D)gate()});

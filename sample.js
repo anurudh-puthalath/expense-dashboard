@@ -17,7 +17,7 @@ export function sampleRaw() {
   return {
     main, extra, fixed: 'Fixed bills not counted: Rent, Subscriptions, Utilities + recharge. Rows with a bucket are not counted.',
     limits: [['Category', serial('2026-11-01'), serial('2026-12-01')], ['Overall limit', 6000], ['Left to assign', 0, 0], ['Food', 4200], ['Transport', 600], ['Fun', 600], ['Personal + products', 600]],
-    bills: [['Phone recharge', 299, serial('2026-12-28'), 'Monthly'], ['House rent', 9000, serial('2027-01-02'), 'Monthly'], ['Electricity share', 350, serial('2027-01-10'), 'Monthly'], ['Streaming plan', 499, serial('2027-01-11'), 'Monthly']],
+    bills: [['Phone recharge', 299, serial('2026-12-28'), 'Monthly'], ['House rent', 9000, serial('2027-01-02'), 'Monthly'], ['Electricity share', 350, serial('2027-01-10'), 'Monthly'], ['Streaming plan', 499, serial('2027-01-11'), 'Monthly'], ['Investment plan', 5000, serial('2027-01-05'), 'Monthly', 'Yes']],
     goals: [['Emergency fund', 100000, 42000, serial('2027-08-31')], ['Savings target', 300000, 18000, serial('2027-12-31')]],
   };
 }

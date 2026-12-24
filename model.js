@@ -35,6 +35,8 @@ export function fixedFrom(line) {
 }
 
 export const counts = r => !r.fixed && !r.bucket;
+/** Every spend is in exactly one group, so the three always add up to the full total. */
+export const groupOf = r => r.bucket ? 'one' : r.fixed ? 'fixed' : 'day';
 
 /**
  * The Limits tab has one column per month. Row 1: months. "Overall limit" row, "Left to assign" (a check, skipped),
@@ -88,18 +90,22 @@ export function build(raw, today) {
   const { limitOf, capsOf } = readLimits(raw.limits || []);
 
   let undated = 0;
-  const bills = [];
-  (raw.bills || []).forEach(([name, amount, due, repeats]) => {
+  const bills = [], away = [];
+  (raw.bills || []).forEach(([name, amount, due, repeats, elsewhere]) => {
     if (!text(name) || num(amount) === null) return;
-    const d = serialToIso(due);
+    const d = serialToIso(due), every = text(repeats) || 'Monthly';
+    if (elsewhere === true || /^y/i.test(text(elsewhere))) away.push({ name: text(name), amount, due: d, every });
     if (!d) { undated++; return; }
-    const next = nextDue(d, text(repeats) || 'Monthly', today);
+    const next = nextDue(d, every, today);
     if (next) bills.push({ name: text(name), amount, date: next });
   });
   bills.sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0);
 
+  // Bills paid from an account the Sheet doesn't see, for the months they fall in.
+  const awayIn = m => away.filter(b => /^year/i.test(b.every) ? b.due.slice(5, 7) === m.slice(5) : /^once/i.test(b.every) ? b.due.slice(0, 7) === m : true);
+
   const goals = (raw.goals || []).filter(g => text(g[0]) && num(g[1]) > 0)
     .map(g => ({ name: text(g[0]), want: g[1], have: num(g[2]), by: serialToIso(g[3]) }));
 
-  return { today, limitOf: m => limitOf(m) ?? num(raw.limit) ?? 0, rows, friends, capsOf, bills, undated, goals, unread, noFixed: !fixed };
+  return { today, limitOf: m => limitOf(m) ?? num(raw.limit) ?? 0, rows, friends, capsOf, bills, awayIn, undated, goals, unread, noFixed: !fixed };
 }

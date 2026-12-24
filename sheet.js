@@ -65,7 +65,7 @@ export async function read(id) {
   const tabs = new Set(meta.sheets.map(s => s.properties.title));
   if (!tabs.has('Transactions')) throw new SheetError('sheet', 'That Sheet has no Transactions tab, so it is not your spend tracker.');
   // Only the columns the page shows. The raw email text (column P) is never requested.
-  const want = { main: 'Transactions!A2:K', extra: 'Transactions!S2:X', limit: 'Summary!F6', fixed: 'Summary!E13', limits: 'Limits', bills: 'Bills!A2:D', goals: 'Goals!A2:D' };
+  const want = { main: 'Transactions!A2:K', extra: 'Transactions!S2:X', limit: 'Summary!F6', fixed: 'Summary!E13', limits: 'Limits', bills: 'Bills!A2:E', goals: 'Goals!A2:D' };
   const keys = Object.keys(want).filter(k => tabs.has(want[k].split('!')[0]));
   const q = keys.map(k => 'ranges=' + encodeURIComponent(want[k])).join('&');
   const j = await get(`${id}/values:batchGet?${q}&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER`);

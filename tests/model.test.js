@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { build, counts, fixedFrom, nextDue, serialToIso } from '../model.js';
+import { build, counts, fixedFrom, groupOf, nextDue, serialToIso } from '../model.js';
 import { sheetIdFrom } from '../sheet.js';
 
 const ser = d => Date.parse(d + 'T00:00:00Z') / 864e5 + 25569;
@@ -71,4 +71,17 @@ test('reads the Sheet id from a link', () => {
   const id = 'a'.repeat(44);
   assert.equal(sheetIdFrom(`https://docs.google.com/spreadsheets/d/${id}/edit?gid=0`), id);
   assert.equal(sheetIdFrom('https://example.com'), '');
+});
+
+test('every spend is in one group, and the groups add up to the total', () => {
+  const d = get([main('2026-12-01', 100, 'Shop', 'Food'), main('2026-12-02', 9000, 'Flat', 'Rent'), main('2026-12-03', 500, 'Hotel', 'Rent')], [[], [], ['', 500, 0, '', 'Trip']]);
+  assert.deepEqual(d.rows.map(groupOf), ['day', 'fixed', 'one']);
+  assert.ok(d.rows.every(r => counts(r) === (groupOf(r) === 'day')));
+});
+
+test('bills marked as paid elsewhere show in the months they fall in', () => {
+  const d = get([], [], { bills: [['Fund', 5, ser('2027-01-04'), 'Monthly', 'Yes'], ['Cover', 9, ser('2027-01-11'), 'Yearly', true], ['Rent', 10, ser('2027-01-04'), 'Monthly', ''], ['Undated', 7, '', 'Monthly', 'yes']] });
+  assert.deepEqual(d.awayIn('2026-12').map(b => b.name), ['Fund', 'Undated']);
+  assert.deepEqual(d.awayIn('2027-01').map(b => b.name), ['Fund', 'Cover', 'Undated']);
+  assert.deepEqual(get([], []).awayIn('2026-12'), []);
 });

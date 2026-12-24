@@ -12,6 +12,17 @@ const NIGHT = {
   water: ['#1b6694', '#083354'], top: '#5aa9d0', line: '#c3e6f8',
   gold: ['#f5c451', '#cf8d1f'], goldTop: '#ffe6a6', goldGlass: '#ecce86', goldSide: '#7d5310', goldLine: '#fff6dc', ring: '#e6f1f8',
 };
+// The deep sea, for the "Everything" view: violet water, and coral where the day view has gold.
+const CORAL = { gold: ['#ff9c86', '#ea6a51'], goldTop: '#ffd3c8', goldGlass: '#f7b3a3', goldSide: '#8f2f20', goldLine: '#fff1ed' };
+const DEEP_DAY = {
+  ...DAY, ...CORAL, sky: '#4b2c80', deep: '#170a30', crest: '205,180,255', glass: 'rgba(18,6,42,.6)', edge: 'rgba(226,212,255,.5)', side: '#12062b',
+  water: ['#7f58cf', '#3a2076'], top: '#c3a6fb', line: '#efe6ff', glow: '255,150,128',
+};
+const DEEP_NIGHT = {
+  ...NIGHT, ...CORAL, gold: ['#f58c75', '#cf5a43'], sky: '#2f1a56', deep: '#0a0416', crest: '170,140,235', glass: 'rgba(12,4,28,.62)', edge: 'rgba(196,172,245,.34)', side: '#0a0318',
+  water: ['#6540b0', '#2a1559'], top: '#9d7fe0', line: '#e0d3fb', glow: '255,140,118',
+};
+const LOOKS = { day: DAY, night: NIGHT, 'deep-day': DEEP_DAY, 'deep-night': DEEP_NIGHT };
 const THICK = 6; // how deep the glass blocks look, in px
 
 /** How full a card is, 0 to 1. The daily share sits at 60%; past it the water keeps rising, ever slower. */
@@ -50,15 +61,47 @@ function fit(canvas, g, W, H, most) {
 }
 
 /** The sea behind the whole top section. The canvas is the box's first child. */
-export function sea(box, isDark) {
+export function sea(box, look) {
   const canvas = box.querySelector('canvas'), g = canvas.getContext('2d', { alpha: false });
   let W = 0, H = 0;
+
+  // Deep-sea life: drifting sparks, and two jellyfish kept clear of the words.
+  function life(p, t) {
+    for (let i = 0; i < 34; i++) {
+      const a = (i * .618) % 1, x = a * W + Math.sin(t * .3 + i) * 14, y = H - ((i * 97 + t * (5 + i % 5 * 2)) % (H + 20)) + 10, r = 1 + i % 3 * .5;
+      const glow = .3 + .3 * Math.sin(t * 1.3 + i * 2);
+      g.fillStyle = `rgba(${i % 3 ? p.crest : p.glow},${(glow * .25).toFixed(3)})`; g.beginPath(); g.arc(x, y, r * 3.5, 0, 7); g.fill();
+      g.fillStyle = `rgba(${i % 3 ? p.crest : p.glow},${glow.toFixed(3)})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    }
+    if (W > 900) { jelly(p, t, W * .47, H * .36, 34, 0); jelly(p, t, W * .42, H * .78, 18, 2); }
+    else { jelly(p, t, W * .85, 150, 24, 0); }
+  }
+
+  function jelly(p, t, x, y, s, n) {
+    const beat = Math.sin(t * 1.7 + n), w = s * (1 - beat * .1), h = s * (.95 + beat * .12);
+    x += Math.sin(t * .35 + n) * s * .4; y += Math.sin(t * .5 + n * 2) * s * .5 - beat * 2;
+    const halo = g.createRadialGradient(x, y, 0, x, y, s * 2.6);
+    halo.addColorStop(0, `rgba(${p.glow},.26)`); halo.addColorStop(1, `rgba(${p.glow},0)`);
+    g.fillStyle = halo; g.beginPath(); g.arc(x, y, s * 2.6, 0, 7); g.fill();
+    g.lineCap = 'round';
+    for (let k = -3; k <= 3; k++) {
+      const x0 = x + k * w * .26, len = s * (k % 2 ? 2.3 : 1.7);
+      g.beginPath(); g.moveTo(x0, y);
+      for (let d = 4; d <= len; d += 4) g.lineTo(x0 + Math.sin(d * .09 - t * 2.2 + k + n) * d * .11, y + d);
+      g.strokeStyle = `rgba(${p.glow},${k % 2 ? .3 : .5})`; g.lineWidth = k % 2 ? 1 : 1.8; g.stroke();
+    }
+    g.beginPath(); g.moveTo(x - w, y); g.bezierCurveTo(x - w, y - h * 1.35, x + w, y - h * 1.35, x + w, y);
+    for (let k = 0; k < 4; k++) g.quadraticCurveTo(x + w - (k + .5) * w / 2, y + s * .2, x + w - (k + 1) * w / 2, y);
+    g.closePath(); g.fillStyle = fade(g, y - h, y + s * .2, `rgba(${p.glow},.85)`, `rgba(${p.glow},.28)`); g.fill();
+    g.beginPath(); g.ellipse(x - w * .3, y - h * .62, w * .26, h * .13, -.5, 0, 7); g.fillStyle = 'rgba(255,255,255,.4)'; g.fill();
+  }
+
   const a = animate(box, 45, () => {
     W = box.clientWidth; H = box.clientHeight;
     if (W) fit(canvas, g, W, H, 1.5);
     return W;
   }, now => {
-    const p = isDark() ? NIGHT : DAY, t = still.matches ? 1.2 : now / 1000;
+    const p = LOOKS[look()], t = still.matches ? 1.2 : now / 1000;
     g.fillStyle = fade(g, 0, Math.max(H, 420), p.sky, p.deep); g.fillRect(0, 0, W, H);
     // rows of swell, taller and further apart as they come closer
     for (let n = 0, y0 = 30; y0 < H + 20; n++, y0 += 62 + n * 9) {
@@ -72,15 +115,16 @@ export function sea(box, isDark) {
       g.lineTo(W + 24, y0 + 90); g.lineTo(-12, y0 + 90); g.closePath();
       g.fillStyle = fade(g, y0 - tall, y0 + 80, `rgba(${p.crest},.10)`, `rgba(${p.crest},0)`); g.fill();
     }
+    if (p.glow) life(p, t);
   });
   return { repaint: a.run, stop: a.stop };
 }
 
 /**
  * box: the element holding the canvas and the day buttons.
- * days: [{ el, level, over, today, next }]. isDark: tells which palette to use.
+ * days: [{ el, level, over, today, next }]. look: names the palette to use.
  */
-export function blocks(box, days, isDark, pour) {
+export function blocks(box, days, look, pour) {
   const canvas = box.querySelector('canvas'), g = canvas.getContext('2d');
   const cards = days.map((d, i) => ({ ...d, i, lift: 0, over_: false, splash: 0 }));
   let W = 0, H = 0, begun = 0;
@@ -133,7 +177,7 @@ export function blocks(box, days, isDark, pour) {
   }
 
   function paint(now) {
-    const p = isDark() ? NIGHT : DAY, t = still.matches ? 1.2 : now / 1000;
+    const p = LOOKS[look()], t = still.matches ? 1.2 : now / 1000;
     begun ||= now;
     g.clearRect(0, 0, W, H);
     for (const c of cards) {

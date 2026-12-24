@@ -11,11 +11,12 @@ A view-only page that shows how much is safe to spend each day, reading a Google
 - `model.js`: turns Sheet rows into totals, no network or page code
 - `app.js`, `index.html`, `styles.css`, `theme.js`: the page
 - `ocean.js`: the sea and the calendar blocks (canvas)
+- `dive.js`: the wave that crosses the screen between the two Overview views
 - `sample.js`: demo numbers
 
 ## The Sheet
 
-Tabs it reads: `Transactions` (columns A to K and S to X), `Summary` (E13 fixed bills, F6 limit if there is no `Limits` tab), and the optional `Limits`, `Bills` and `Goals`. `Limits` has one column per month; a blank month uses the last amount before it.
+Tabs it reads: `Transactions` (columns A to K and S to X), `Summary` (E13 fixed bills, F6 limit if there is no `Limits` tab), and the optional `Limits`, `Bills` and `Goals`. `Limits` has one column per month; a blank month uses the last amount before it. In `Bills`, type Yes in column E for a bill paid from an account the Sheet doesn't track: the "Everything" view then lists it as not in the total.
 
 ## Run it
 
