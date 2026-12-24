@@ -1,16 +1,16 @@
-// The month calendar as a sea: each day is a glass block, and the water inside shows what was spent.
-// Everything is drawn on one canvas behind the day buttons, so 31 cards cost one drawing, not 31.
-// It draws about 30 times a second, stops when off screen, and stays still if the device asks for less motion.
+// The top of the page is a sea, and the month calendar floats on it: each day is a glass block, and the water
+// inside shows what was spent. Two canvases: one for the sea, one for all the blocks.
+// Drawing stops when off screen, and stays still if the device asks for less motion.
 
 const DAY = {
-  sky: '#2f8fa3', deep: '#0b3f58', swell: '255,255,255', glass: 'rgba(8,48,66,.50)', edge: 'rgba(222,248,255,.55)', side: '#08384a',
-  water: ['#1d7f93', '#0b4a66'], top: '#7fd3dc', line: '#e2fbff',
+  sky: '#1a70a6', deep: '#052f50', crest: '170,222,250', glass: 'rgba(3,32,58,.58)', edge: 'rgba(214,240,255,.55)', side: '#04263f',
+  water: ['#2787bd', '#0a4a78'], top: '#8ed3f2', line: '#e6f7ff',
   gold: ['#ffd166', '#f0a92e'], goldTop: '#fff0c2', goldGlass: '#fbe3a4', goldSide: '#b87a14', goldLine: '#ffffff', ring: '#ffffff',
 };
 const NIGHT = {
-  sky: '#123f55', deep: '#051a2a', swell: '150,215,235', glass: 'rgba(3,20,33,.58)', edge: 'rgba(170,220,235,.34)', side: '#03141f',
-  water: ['#176579', '#0a3750'], top: '#4fa9b8', line: '#b9ecf4',
-  gold: ['#f5c451', '#cf8d1f'], goldTop: '#ffe6a6', goldGlass: '#ecce86', goldSide: '#7d5310', goldLine: '#fff6dc', ring: '#e6f4f0',
+  sky: '#0c3d62', deep: '#020f1c', crest: '110,180,225', glass: 'rgba(2,16,30,.6)', edge: 'rgba(160,210,240,.34)', side: '#020d18',
+  water: ['#1b6694', '#083354'], top: '#5aa9d0', line: '#c3e6f8',
+  gold: ['#f5c451', '#cf8d1f'], goldTop: '#ffe6a6', goldGlass: '#ecce86', goldSide: '#7d5310', goldLine: '#fff6dc', ring: '#e6f1f8',
 };
 const THICK = 6; // how deep the glass blocks look, in px
 
@@ -21,40 +21,79 @@ export function level(spent, share) {
   return spent <= share ? .08 + .52 * spent / share : .6 + .2 * (1 - share / spent);
 }
 
+const still = media('(prefers-reduced-motion:reduce)');
+function media(q) { return globalThis.matchMedia ? matchMedia(q) : { matches: true, addEventListener() {} }; }
+const fade = (g, y0, y1, a, b) => { const f = g.createLinearGradient(0, y0, 0, y1); f.addColorStop(0, a); f.addColorStop(1, b); return f; };
+
+/** Runs paint(now) every `gap` ms while the box is on screen, and measure() when its size changes. */
+function animate(box, gap, measure, paint) {
+  let raf = 0, last = 0, seen = false;
+  const loop = now => {
+    raf = 0;
+    if (!box.isConnected || !seen || document.hidden) return;
+    if (now - last > gap) { last = now; paint(now); }
+    if (!still.matches) run();
+  };
+  const run = () => { raf ||= requestAnimationFrame(loop); };
+  const stop = new AbortController(), on = { signal: stop.signal };
+  document.addEventListener('visibilitychange', run, on);
+  still.addEventListener('change', run, on);
+  const size = new ResizeObserver(() => { if (measure()) paint(performance.now()); });
+  const view = new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; if (seen) run(); });
+  size.observe(box); view.observe(box);
+  return { run, on, stop() { stop.abort(); size.disconnect(); view.disconnect(); cancelAnimationFrame(raf); } };
+}
+
+function fit(canvas, g, W, H, most) {
+  const r = Math.min(most, devicePixelRatio || 1);
+  canvas.width = W * r; canvas.height = H * r; g.setTransform(r, 0, 0, r, 0, 0);
+}
+
+/** The sea behind the whole top section. The canvas is the box's first child. */
+export function sea(box, isDark) {
+  const canvas = box.querySelector('canvas'), g = canvas.getContext('2d', { alpha: false });
+  let W = 0, H = 0;
+  const a = animate(box, 45, () => {
+    W = box.clientWidth; H = box.clientHeight;
+    if (W) fit(canvas, g, W, H, 1.5);
+    return W;
+  }, now => {
+    const p = isDark() ? NIGHT : DAY, t = still.matches ? 1.2 : now / 1000;
+    g.fillStyle = fade(g, 0, Math.max(H, 420), p.sky, p.deep); g.fillRect(0, 0, W, H);
+    // rows of swell, taller and further apart as they come closer
+    for (let n = 0, y0 = 30; y0 < H + 20; n++, y0 += 62 + n * 9) {
+      const tall = 5 + n * 1.5, k = .013 - Math.min(n, 6) * .0009, v = t * (.38 + (n % 3) * .09) * (n % 2 ? 1 : -1);
+      g.beginPath();
+      for (let x = -12; x <= W + 24; x += 12) {
+        const y = y0 + Math.sin(x * k + v + n * 2.1) * tall + Math.sin(x * k * 2.7 - v * 1.5 + n) * tall * .35;
+        x < 0 ? g.moveTo(x, y) : g.lineTo(x, y);
+      }
+      g.strokeStyle = `rgba(${p.crest},.20)`; g.lineWidth = 1.2; g.stroke();
+      g.lineTo(W + 24, y0 + 90); g.lineTo(-12, y0 + 90); g.closePath();
+      g.fillStyle = fade(g, y0 - tall, y0 + 80, `rgba(${p.crest},.13)`, `rgba(${p.crest},0)`); g.fill();
+    }
+  });
+  return { repaint: a.run, stop: a.stop };
+}
+
 /**
  * box: the element holding the canvas and the day buttons.
  * days: [{ el, level, over, today, next }]. isDark: tells which palette to use.
  */
-export function ocean(box, days, isDark, pour) {
+export function blocks(box, days, isDark, pour) {
   const canvas = box.querySelector('canvas'), g = canvas.getContext('2d');
-  const still = matchMedia('(prefers-reduced-motion:reduce)');
   const cards = days.map((d, i) => ({ ...d, i, lift: 0, over_: false, splash: 0 }));
-  let W = 0, H = 0, raf = 0, last = 0, seen = false, begun = 0;
+  let W = 0, H = 0, begun = 0;
 
   function measure() {
     W = box.clientWidth; H = box.clientHeight;
-    if (!W) return;
-    const r = Math.min(2, devicePixelRatio || 1);
-    canvas.width = W * r; canvas.height = H * r;
-    g.setTransform(r, 0, 0, r, 0, 0);
+    if (!W) return 0;
+    fit(canvas, g, W, H, 2);
     for (const c of cards) { c.x = c.el.offsetLeft; c.y = c.el.offsetTop; c.w = c.el.offsetWidth; c.h = c.el.offsetHeight; }
-    paint(performance.now());
+    return W;
   }
 
   const box_ = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
-  function fade(y0, y1, a, b) { const f = g.createLinearGradient(0, y0, 0, y1); f.addColorStop(0, a); f.addColorStop(1, b); return f; }
-
-  function sea(p, t) {
-    g.fillStyle = fade(0, H, p.sky, p.deep); g.fillRect(0, 0, W, H);
-    for (let n = 0; n < 6; n++) { // rows of swell, larger as they come closer
-      const y0 = H * (.06 + n * .17), a = 3 + n * 1.7, k = .022 - n * .0022, v = t * (.45 + n * .07) * (n % 2 ? 1 : -1);
-      g.beginPath(); g.moveTo(-8, H + 4);
-      for (let x = -8; x <= W + 16; x += 8) g.lineTo(x, y0 + Math.sin(x * k + v + n * 2) * a + Math.sin(x * k * 2.3 - v * 1.4) * a * .4);
-      g.lineTo(W + 16, H + 4); g.closePath();
-      g.fillStyle = `rgba(${p.swell},.018)`; g.fill();
-      g.strokeStyle = `rgba(${p.swell},.16)`; g.lineWidth = 1; g.stroke();
-    }
-  }
 
   function wave(c, base, amp, t, phase) {
     for (let x = -2; x <= c.w + 4; x += 3) {
@@ -81,14 +120,14 @@ export function ocean(box, days, isDark, pour) {
       g.beginPath(); wave(c, base - 3, amp * .8, t * .9, ph + 2); g.lineTo(c.x + c.w + 4, c.y + c.h); g.lineTo(c.x - 2, c.y + c.h); g.closePath();
       g.fillStyle = c.over ? p.goldTop : p.top; g.fill();
       g.beginPath(); wave(c, base + 2, amp, t, ph); g.lineTo(c.x + c.w + 4, c.y + c.h); g.lineTo(c.x - 2, c.y + c.h); g.closePath();
-      g.fillStyle = fade(c.y + base, c.y + c.h, ...(c.over ? p.gold : p.water)); g.fill();
+      g.fillStyle = fade(g, c.y + base, c.y + c.h, ...(c.over ? p.gold : p.water)); g.fill();
       g.beginPath(); wave(c, base + 2, amp, t, ph); g.strokeStyle = c.over ? p.goldLine : p.line; g.lineWidth = 1.6; g.stroke();
     }
     // light falling across the glass
     g.beginPath(); g.moveTo(c.x + c.w * .62, c.y); g.lineTo(c.x + c.w * .86, c.y); g.lineTo(c.x + c.w * .5, c.y + c.h); g.lineTo(c.x + c.w * .26, c.y + c.h); g.closePath();
     g.fillStyle = 'rgba(255,255,255,.07)'; g.fill();
     g.restore();
-    box_(c.x + .75, c.y + .75, c.w - 1.5, c.h - 1.5, r - .5); g.strokeStyle = fade(c.y, c.y + c.h, p.edge, 'rgba(255,255,255,.08)'); g.lineWidth = 1.5; g.stroke();
+    box_(c.x + .75, c.y + .75, c.w - 1.5, c.h - 1.5, r - .5); g.strokeStyle = fade(g, c.y, c.y + c.h, p.edge, 'rgba(255,255,255,.08)'); g.lineWidth = 1.5; g.stroke();
     if (c.today) { box_(c.x - 2.5, c.y - 2.5, c.w + 5, c.h + THICK + 5, r + 3); g.strokeStyle = p.ring; g.lineWidth = 2; g.stroke(); }
     g.restore();
   }
@@ -96,7 +135,7 @@ export function ocean(box, days, isDark, pour) {
   function paint(now) {
     const p = isDark() ? NIGHT : DAY, t = still.matches ? 1.2 : now / 1000;
     begun ||= now;
-    sea(p, t);
+    g.clearRect(0, 0, W, H);
     for (const c of cards) {
       const to = c.over_ ? 1 : 0;
       c.lift = still.matches ? to : Math.abs(to - c.lift) < .01 ? to : c.lift + (to - c.lift) * .3;
@@ -107,23 +146,11 @@ export function ocean(box, days, isDark, pour) {
     }
   }
 
-  function loop(now) {
-    raf = 0;
-    if (!box.isConnected || !seen || document.hidden) return;
-    if (now - last > 30) { last = now; paint(now); }
-    if (!still.matches) raf = requestAnimationFrame(loop);
-  }
-  const run = () => { if (!raf) raf = requestAnimationFrame(loop); };
-
-  const stop = new AbortController(), on = { signal: stop.signal };
+  const a = animate(box, 30, measure, paint);
   cards.filter(c => !c.next).forEach(c => {
-    const enter = () => { c.over_ = true; c.splash = 1; run(); }, leave = () => { c.over_ = false; run(); };
-    c.el.addEventListener('pointerenter', enter, on); c.el.addEventListener('pointerleave', leave, on);
-    c.el.addEventListener('focus', enter, on); c.el.addEventListener('blur', leave, on);
+    const enter = () => { c.over_ = true; c.splash = 1; a.run(); }, leave = () => { c.over_ = false; a.run(); };
+    c.el.addEventListener('pointerenter', enter, a.on); c.el.addEventListener('pointerleave', leave, a.on);
+    c.el.addEventListener('focus', enter, a.on); c.el.addEventListener('blur', leave, a.on);
   });
-  document.addEventListener('visibilitychange', run, on);
-  still.addEventListener('change', run, on);
-  const size = new ResizeObserver(measure), view = new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; if (seen) run(); });
-  size.observe(box); view.observe(box);
-  return { repaint: run, stop() { stop.abort(); size.disconnect(); view.disconnect(); cancelAnimationFrame(raf); } };
+  return { repaint: a.run, stop: a.stop };
 }

@@ -1,13 +1,13 @@
-/* Hallmark · shape: app screen · theme: custom (deep teal) · modes: light+dark · signature: the month as shaded day tiles */
+/* Hallmark · shape: app screen · theme: custom (blue ocean) · modes: light+dark · signature: the month as shaded day tiles */
 /* critique: the figure and the calendar carry the page; everything below is quiet lists and one chart */
 :root{color-scheme:light dark;
 --font:"Anek Latin",system-ui,sans-serif;
 --bg:light-dark(#eef0ee,#111513);--card:light-dark(#fff,#1a201d);--raise:light-dark(#f3f5f3,#242b28);
 --ink:light-dark(#17201c,#eaf0ec);--soft:light-dark(#56625c,#a3b0a9);--rule:light-dark(#dfe4e0,#313a36);
---band:light-dark(#0e4a44,#0b2b28);--band-ink:light-dark(#f1faf7,#e6f4f0);--band-soft:light-dark(#b0d4cd,#9cc0b9);
---tile:light-dark(#1d5f58,#16403b);--fill:light-dark(#2b7d71,#25685f);--over:light-dark(#ffd166,#f5c451);--over-ink:light-dark(#1f1a08,#1f1a08);
---deep:light-dark(#052f36,#020d0c);--day-ink:#f4fdff;--day-shade:#052c3e;
---pill:light-dark(#0e4a44,#25685f);
+--band:light-dark(#0b4f7d,#072a45);--band-ink:light-dark(#f3faff,#e6f1f8);--band-soft:light-dark(#cbe6f6,#a9c8dc);
+--tile:light-dark(#1b6596,#123f60);--over:light-dark(#ffd166,#f5c451);--over-ink:light-dark(#1f1a08,#1f1a08);
+--day-ink:#f4fbff;--day-shade:#042440;
+--pill:light-dark(#0b4f7d,#1d5f8c);
 --mark:light-dark(#0b7466,#3db8a4);--track:light-dark(#d8ebe7,#21433d);--ghost:light-dark(#8b9791,#75827b);
 --bad:light-dark(#b92c2c,#ff8f85);--bad-track:light-dark(#f7dcda,#4c2623);
 --btn:light-dark(#17201c,#eaf0ec);--btn-ink:light-dark(#fff,#17201c)}
@@ -24,7 +24,9 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .num{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
 .soft{color:var(--soft)}.bad{color:var(--bad)}
 
-.band{background:var(--band);color:var(--band-ink)}
+.band{position:relative;background:var(--band);color:var(--band-ink)}
+.band>canvas{position:absolute;inset:0;width:100%;height:100%}
+.band>.wrap{position:relative}
 .top{display:flex;align-items:center;gap:12px;padding-block:12px}
 .tabs{display:flex;gap:4px;margin-inline-end:auto}
 .tabs button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:10px;font-weight:500}
@@ -40,7 +42,7 @@ h1 b{display:block;font-size:clamp(76px,11vw,148px);line-height:.95;font-weight:
 .facts dt{font-size:14px;color:var(--band-soft)}.facts dd{font-size:22px;font-weight:600;line-height:1.2}
 .sample{font-size:14px;color:var(--band-soft);margin-top:20px}
 .sea{perspective:900px}
-.cal{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px 8px;padding:14px 18px 26px;border-radius:20px;overflow:hidden;transform:rotateX(7deg);box-shadow:0 24px 40px -20px var(--deep)}
+.cal{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px 8px;padding:14px 18px 26px;transform:rotateX(7deg)}
 .cal canvas{position:absolute;inset:0;width:100%;height:100%}
 .cal span{position:relative;font-size:13px;text-align:center;color:var(--day-ink)}
 .day{position:relative;height:62px;border-radius:10px;padding:5px 8px 6px;color:var(--day-ink);display:flex;flex-direction:column;justify-content:space-between;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -113,6 +115,6 @@ body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
 .tabs button{flex-direction:column;justify-content:center;gap:1px;padding:0;min-height:54px;font-size:14px;line-height:1.2}
 .tabs :focus-visible{outline-color:var(--mark)}.tabs [aria-current]{background:var(--pill);color:var(--band-ink)}.tabs button:not([aria-current]):hover{background:var(--raise)}
 #theme{margin-inline-start:auto}.hero{padding-block:8px 28px}.card{padding:18px 16px}.grid{gap:14px}main{padding-top:14px}
-.sea{margin-inline:-16px}.cal{border-radius:0;transform:none;gap:12px 5px;padding:12px 12px 24px;box-shadow:none}.day{height:58px;padding:5px 5px 6px}.day b{font-size:14px}.filters select{flex:1 1 130px}.verdict{font-size:18px}}
+.sea{margin-inline:-16px}.cal{transform:none;gap:12px 5px;padding:12px 12px 24px}.day{height:58px;padding:5px 5px 6px}.day b{font-size:14px}.filters select{flex:1 1 130px}.verdict{font-size:18px}}
 .cat.plain{padding-block:10px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

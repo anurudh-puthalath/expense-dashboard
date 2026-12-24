@@ -1,10 +1,10 @@
 import { CLIENT_ID } from './config.js';
 import { build, counts, daysIn, todayIso } from './model.js';
 import { loadGoogle, signIn, signOut, signedIn, sheetIdFrom, read } from './sheet.js';
-import { ocean, level } from './ocean.js';
+import { blocks, level, sea } from './ocean.js';
 import { sampleRaw, DEMO_TODAY } from './sample.js';
 
-let sea=null, poured='';
+let days=null, water=null, poured='';
 let D=null, demo=false, loadedAt='', MONTHS=[];
 const $=i=>document.getElementById(i), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const rs=n=>'₹'+Math.round(n).toLocaleString('en-IN'), sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);
@@ -35,8 +35,8 @@ function hero(){
   const say=v=>v>=99999.5?Math.round(v/1000)+'k':Math.round(v).toLocaleString('en-IN');
   $('cal').innerHTML='<canvas aria-hidden="true"></canvas>'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span>${x}</span>`).join('')+'<span></span>'.repeat(lead)+d.slice(1).map((v,i)=>{const n=i+1;if(n>s.now)return`<div class="day next"><em>${n}</em></div>`;
     return`<button class="day${v>even?' over':''}" data-day="${n}" aria-label="${n} ${long(m)}, ${rs(v)} spent${v>even?', over the daily share':''}"><em>${n}</em><b>${say(v)}</b></button>`}).join('');
-  sea?.stop();
-  sea=ocean($('cal'),[...$('cal').querySelectorAll('.day')].map((el,i)=>({el,level:level(d[i+1],even),over:d[i+1]>even,today:s.live&&i+1===s.now,next:i+1>s.now})),dark,poured!==m);
+  days?.stop();
+  days=blocks($('cal'),[...$('cal').querySelectorAll('.day')].map((el,i)=>({el,level:level(d[i+1],even),over:d[i+1]>even,today:s.live&&i+1===s.now,next:i+1>s.now})),dark,poured!==m);
   poured=m;
   $('key').textContent=`The water shows each day's spend in ₹. Gold days went over ${rs(even)}, an even share of the limit. Tap a day to see its spends.`;
 }
@@ -171,9 +171,10 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;rows()}});
 document.addEventListener('change',e=>{if(e.target.id==='cat'){S.cat=e.target.value;rows()}if(e.target.id==='month'){S.month=e.target.value;S.day=0;S.open='';draw()}});
 const mq=matchMedia('(prefers-color-scheme:dark)'),dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':mq.matches};
-const icon=()=>{$('theme').innerHTML=ic(dark()?'sun':'moon');sea?.repaint();$('theme').setAttribute('aria-label',`Switch to ${dark()?'light':'dark'} mode`)};
+const icon=()=>{$('theme').innerHTML=ic(dark()?'sun':'moon');days?.repaint();water?.repaint();$('theme').setAttribute('aria-label',`Switch to ${dark()?'light':'dark'} mode`)};
 mq.addEventListener('change',icon);new MutationObserver(icon).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='link')start()});
+water=sea(document.querySelector('.band'),dark);
 icon();gate();
 // Load Google's script early, so the sign-in window opens straight from the tap.
 if(CLIENT_ID)loadGoogle().catch(e=>{err=e.message;if(!D)gate()});
