@@ -48,9 +48,9 @@ export function ocean(box, days, isDark, pour) {
     g.fillStyle = fade(0, H, p.sky, p.deep); g.fillRect(0, 0, W, H);
     for (let n = 0; n < 6; n++) { // rows of swell, larger as they come closer
       const y0 = H * (.06 + n * .17), a = 3 + n * 1.7, k = .022 - n * .0022, v = t * (.45 + n * .07) * (n % 2 ? 1 : -1);
-      g.beginPath(); g.moveTo(0, H);
-      for (let x = 0; x <= W + 8; x += 8) g.lineTo(x, y0 + Math.sin(x * k + v + n * 2) * a + Math.sin(x * k * 2.3 - v * 1.4) * a * .4);
-      g.lineTo(W, H); g.closePath();
+      g.beginPath(); g.moveTo(-8, H + 4);
+      for (let x = -8; x <= W + 16; x += 8) g.lineTo(x, y0 + Math.sin(x * k + v + n * 2) * a + Math.sin(x * k * 2.3 - v * 1.4) * a * .4);
+      g.lineTo(W + 16, H + 4); g.closePath();
       g.fillStyle = `rgba(${p.swell},.018)`; g.fill();
       g.strokeStyle = `rgba(${p.swell},.16)`; g.lineWidth = 1; g.stroke();
     }
