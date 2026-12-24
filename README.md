@@ -14,7 +14,7 @@ A view-only page that shows how much is safe to spend each day, reading a Google
 
 ## The Sheet
 
-Tabs it reads: `Transactions` (columns A to K and S to X), `Summary` (F6 limit, E13 fixed bills), and the optional `Limits`, `Bills` and `Goals`.
+Tabs it reads: `Transactions` (columns A to K and S to X), `Summary` (E13 fixed bills, F6 limit if there is no `Limits` tab), and the optional `Limits`, `Bills` and `Goals`. `Limits` has one column per month; a blank month uses the last amount before it.
 
 ## Run it
 

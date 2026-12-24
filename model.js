@@ -36,6 +36,23 @@ export function fixedFrom(line) {
 
 export const counts = r => !r.fixed && !r.bucket;
 
+/**
+ * The Limits tab has one column per month. Row 1: months. "Overall limit" row, "Left to assign" (a check, skipped),
+ * then one row per category. A month with nothing typed uses the last amount before it, or the first one set.
+ */
+export function readLimits(grid) {
+  const months = (grid[0] || []).map(v => serialToIso(v).slice(0, 7)), caps = [];
+  let overall = [];
+  grid.slice(1).forEach(row => {
+    const name = text(row[0]);
+    const set = months.map((m, i) => [m, num(row[i])]).filter(([m, v]) => m && v !== null).sort((a, b) => a[0] < b[0] ? -1 : 1);
+    if (!name || /^left to assign$/i.test(name) || !set.length) return;
+    if (/^overall limit$/i.test(name)) overall = set; else caps.push([name, set]);
+  });
+  const at = (set, month) => (set.filter(([m]) => m <= month).pop() || set[0] || [])[1];
+  return { limitOf: month => at(overall, month), capsOf: month => Object.fromEntries(caps.map(([c, set]) => [c, at(set, month)])) };
+}
+
 /** raw: { main: Transactions A:K rows, extra: Transactions S:X rows, limit, fixed, limits, bills, goals } */
 export function build(raw, today) {
   const rows = [], owed = new Map(), fixed = fixedFrom(raw.fixed);
@@ -68,8 +85,7 @@ export function build(raw, today) {
   const friends = [...owed.values()].map(f => ({ ...f, total: total(f), items: f.items.sort((x, y) => y.date < x.date ? -1 : 1) }))
     .sort((x, y) => (x.who === '') - (y.who === '') || y.total - x.total);
 
-  const caps = {};
-  (raw.limits || []).forEach(([c, v]) => { if (text(c) && num(v) !== null) caps[text(c)] = v; });
+  const { limitOf, capsOf } = readLimits(raw.limits || []);
 
   let undated = 0;
   const bills = [];
@@ -85,5 +101,5 @@ export function build(raw, today) {
   const goals = (raw.goals || []).filter(g => text(g[0]) && num(g[1]) > 0)
     .map(g => ({ name: text(g[0]), want: g[1], have: num(g[2]), by: serialToIso(g[3]) }));
 
-  return { today, limit: num(raw.limit) || 0, rows, friends, caps, bills, undated, goals, unread, noFixed: !fixed };
+  return { today, limitOf: m => limitOf(m) ?? num(raw.limit) ?? 0, rows, friends, capsOf, bills, undated, goals, unread, noFixed: !fixed };
 }

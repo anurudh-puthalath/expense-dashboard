@@ -53,8 +53,17 @@ test('bills roll forward', () => {
   assert.equal(d.bills.length, 1); assert.equal(d.undated, 1);
 });
 
+test('each month keeps its own limit, and a blank month carries the last one forward', () => {
+  const m = ['2026-12-01', '2027-01-01', '2027-02-01', '2027-03-01'].map(ser);
+  const d = get([], [], { limits: [['Category', ...m], ['Overall limit', 6000, 7000], ['Left to assign', -1100, -100, -100, -100], ['Food', 4600, '', 5000], ['Fun', '', 600], ['Transport']] });
+  assert.deepEqual(['2026-11', '2026-12', '2027-01', '2027-03', '2028-01'].map(d.limitOf), [6000, 6000, 7000, 7000, 7000]);
+  assert.deepEqual(d.capsOf('2027-01'), { Food: 4600, Fun: 600 });
+  assert.deepEqual(d.capsOf('2027-03'), { Food: 5000, Fun: 600 });
+  assert.equal(get([], []).limitOf('2026-12'), 6000, 'without a Limits tab it uses the Summary limit');
+});
+
 test('missing tabs and blank goals do not break it', () => {
-  const d = get([], []); assert.deepEqual([d.caps, d.bills, d.goals], [{}, [], []]);
+  const d = get([], []); assert.deepEqual([d.capsOf('2026-12'), d.bills, d.goals], [{}, [], []]);
   assert.equal(get([], [], { goals: [['Fund', 100, '', '']] }).goals[0].have, null);
 });
 

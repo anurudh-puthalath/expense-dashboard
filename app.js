@@ -16,11 +16,11 @@ const S={month:'',view:'overview',q:'',cat:'',day:0,open:''};
 const inB=m=>D.rows.filter(r=>r.month===m&&counts(r));
 const byDay=m=>{const a=Array(dim(m)+1).fill(0);inB(m).forEach(r=>a[r.day]+=r.share);return a};
 const cum=m=>{let t=0;return byDay(m).map(v=>t+=v)};
-function stats(m){const n=dim(m),live=m===D.today.slice(0,7),now=live?+D.today.slice(8):n,spent=sum(inB(m),r=>r.share),left=D.limit-spent,days=n-now+1,end=live?spent/now*n:spent;return{n,live,now,spent,left,days,avg:spent/now,end}}
+function stats(m){const n=dim(m),live=m===D.today.slice(0,7),now=live?+D.today.slice(8):n,spent=sum(inB(m),r=>r.share),limit=D.limitOf(m),left=limit-spent,days=n-now+1,end=live?spent/now*n:spent;return{n,limit,live,now,spent,left,days,avg:spent/now,end}}
 
 function hero(){
   $('sample').hidden=!demo;
-  const m=S.month,s=stats(m),even=D.limit/s.n,d=byDay(m),out=s.end-D.limit;
+  const m=S.month,s=stats(m),even=s.limit/s.n,d=byDay(m),out=s.end-s.limit;
   if(s.live){
     $('h1').innerHTML=s.left>0?`You can spend <b>${rs(Math.floor(s.left/s.days))}</b> a day until ${s.n} ${short(m)}`:`You are over by <b>${rs(-s.left)}</b> with ${s.days} ${s.days===1?'day':'days'} left`;
     $('verdict').textContent=out>0?`You've averaged ${rs(s.avg)} a day. Keep that up and ${long(m)} ends ${rs(out)} over.`:`You've averaged ${rs(s.avg)} a day. Keep that up and ${long(m)} ends ${rs(-out)} under.`;
@@ -28,22 +28,22 @@ function hero(){
     $('h1').innerHTML=`${long(m)} ended <b>${rs(Math.abs(s.left))}</b> ${s.left<0?'over':'under'} your limit`;
     $('verdict').textContent=`You averaged ${rs(s.avg)} a day. The limit allowed ${rs(even)}.`;
   }
-  $('facts').innerHTML=[['Spent',rs(s.spent)],['Limit',rs(D.limit)],s.live?['Left',rs(s.left)]:['Spends',inB(m).length]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  $('facts').innerHTML=[['Spent',rs(s.spent)],['Limit',rs(s.limit)],s.live?['Left',rs(s.left)]:['Spends',inB(m).length]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
   const lead=(new Date(+m.slice(0,4),mi(m),1).getDay()+6)%7;
   $('cal').innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((x,i)=>`<span>${x}</span>`).join('')+'<span></span>'.repeat(lead)+d.slice(1).map((v,i)=>{const n=i+1;if(n>s.now)return`<div class="day next"><em>${n}</em></div>`;
-    return`<button class="day${v>even?' over':''}${s.live&&n===s.now?' today':''}" data-day="${n}" title="${rs(v)}" aria-label="${n} ${long(m)}, ${rs(v)} spent${v>even?', over the daily share':''}"><i style="transform:scaleY(${Math.min(1,v/even).toFixed(2)})"></i><em>${n}</em></button>`}).join('');
+    return`<button class="day${v>even?' over':''}${s.live&&n===s.now?' today':''}" data-day="${n}" title="${rs(v)}" aria-label="${n} ${long(m)}, ${rs(v)} spent${v>even?', over the daily share':''}"><i style="transform:scaleY(${(even?Math.min(1,v/even):0).toFixed(2)})"></i><em>${n}</em></button>`}).join('');
   $('key').textContent=`Yellow days went over ${rs(even)}, an even share of the limit. Tap a day to see its spends.`;
 }
 
 const row=(r,sub)=>`<li><button class="row" data-open="${r.id}" aria-expanded="${S.open===r.id}">${ic(r.category)}<span><strong>${esc(r.merchant)}</strong><small>${esc(sub||r.item||r.category)}</small></span><span class="r"><span class="num">${rs(r.share)}</span>${r.amount-r.share>=.5?`<small>of ${rs(r.amount)}</small>`:''}</span></button>${S.open===r.id?`<dl class="more">${[['Category',r.category],['Paid with',r.account],['Item',r.item||'Not filled in'],['Split',r.split>1?r.split+' ways':r.amount-r.share>=.5?"Friend's spend":'Just you'],['Monthly limit',r.bucket?`Not counted (${r.bucket})`:counts(r)?'Counted':'Not counted (fixed bill)']].map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>`:''}</li>`;
 const dateOf=r=>`${r.day} ${short(r.month)}`;
 function cats(m){
-  const t={};inB(m).forEach(r=>t[r.category]=(t[r.category]||0)+r.share);
-  const names=[...Object.keys(D.caps),...Object.keys(t).filter(c=>!(c in D.caps)).sort((a,b)=>t[b]-t[a])];
+  const t={},caps=D.capsOf(m);inB(m).forEach(r=>t[r.category]=(t[r.category]||0)+r.share);
+  const names=[...Object.keys(caps),...Object.keys(t).filter(c=>!(c in caps)).sort((a,b)=>t[b]-t[a])];
   if(!names.length)return'<li class="notice">Nothing spent yet this month.</li>';
-  return names.map(c=>{const v=t[c]||0,cap=D.caps[c],o=cap!==undefined&&v>cap;return`<li><button class="cat${cap===undefined?' plain':''}" data-cat="${esc(c)}">${ic(c)}<span>${esc(c)}</span><span><span class="num">${rs(v)}</span>${cap===undefined?'':` <span class="soft">of ${rs(cap)}</span>`}</span>${cap===undefined?'':`<span class="bar${o?' o':''}"><i style="width:${cap?Math.min(100,v/cap*100):v?100:0}%"></i></span>`}${o?`<small class="bad" style="grid-column:2/-1">${rs(v-cap)} over</small>`:''}</button></li>`}).join('');
+  return names.map(c=>{const v=t[c]||0,cap=caps[c],o=cap!==undefined&&v>cap;return`<li><button class="cat${cap===undefined?' plain':''}" data-cat="${esc(c)}">${ic(c)}<span>${esc(c)}</span><span><span class="num">${rs(v)}</span>${cap===undefined?'':` <span class="soft">of ${rs(cap)}</span>`}</span>${cap===undefined?'':`<span class="bar${o?' o':''}"><i style="width:${cap?Math.min(100,v/cap*100):v?100:0}%"></i></span>`}${o?`<small class="bad" style="grid-column:2/-1">${rs(v-cap)} over</small>`:''}</button></li>`}).join('');
 }
-const capNote=()=>Object.keys(D.caps).length?'':'<p class="notice">Add amounts in the Limits tab of your Sheet to see limits here.</p>';
+const capNote=m=>Object.keys(D.capsOf(m)).length?'':'<p class="notice">Add amounts in the Limits tab of your Sheet to see limits here.</p>';
 const outside=m=>{const a=D.rows.filter(r=>r.month===m&&!counts(r)),t=a.filter(r=>r.bucket),f=a.filter(r=>!r.bucket);return`<h3>Not counted in the limit</h3><ul>${[['Fixed bills',f],['Trips and one-offs',t]].filter(x=>x[1].length).map(([n,l])=>`<li><div class="row two"><span>${n}</span><span class="num">${rs(sum(l,r=>r.share))}</span></div></li>`).join('')}</ul>`};
 // Bills due in the next 31 days.
 const soon=()=>{const e=new Date(+D.today.slice(0,4),mi(D.today),+D.today.slice(8)+31);return D.bills.filter(b=>b.date<=todayIso(e))};
@@ -59,7 +59,7 @@ overview(){const m=S.month,p=prev(m),s=stats(m);
 return`<div class="grid">
 <section class="card w"><div class="head"><h2>Spending pace</h2></div><div class="legend"><span><i></i>${long(m)}</span>${s.live?'<span><i class="d"></i>If you keep this pace</span>':''}${p?`<span><i class="g"></i>${long(p)}</span>`:''}</div><div id="plot"></div>
 <details class="tbl"><summary>Show as a table</summary><div class="scroll"><table><thead><tr><th>Day</th><th>${short(m)} total</th>${p?`<th>${short(p)} total</th>`:''}</tr></thead><tbody>${cum(m).slice(1).map((v,i)=>`<tr><td>${i+1}</td><td>${i+1<=s.now?rs(v):''}</td>${p?`<td>${cum(p)[i+1]===undefined?'':rs(cum(p)[i+1])}</td>`:''}</tr>`).join('')}</tbody></table></div></details></section>
-<section class="card"><div class="head"><h2>Category limits</h2></div><ul>${cats(m)}</ul>${capNote()}${outside(m)}</section>
+<section class="card"><div class="head"><h2>Category limits</h2></div><ul>${cats(m)}</ul>${capNote(m)}${outside(m)}</section>
 <section class="card w"><div class="head"><h2>Latest spends</h2><button class="link" data-go="spends">See all</button></div><ul>${D.rows.filter(r=>r.month===m).sort((a,b)=>b.day-a.day).slice(0,5).map(r=>row(r,dateOf(r)+(r.item?', '+r.item:''))).join('')}</ul></section>
 <section class="card"><div class="head"><h2>Coming up</h2><span class="num">${rs(sum(soon(),b=>b.amount))}</span></div>${bills()}</section>
 <section class="card"><div class="head"><h2>Friends owe you</h2><button class="link" data-go="owed">See why</button></div><p class="big">${rs(owed())}</p><ul style="margin-top:8px">${D.friends.slice(0,5).map(f=>`<li><div class="row two"><strong>${esc(nameOf(f))}</strong><span class="num">${rs(f.total)}</span></div></li>`).join('')}</ul></section>
@@ -78,16 +78,16 @@ function rows(){
 function plot(){
   const el=$('plot');if(!el)return;const W=el.clientWidth;if(!W)return;
   const H=270,L=46,R=56,T=22,B=26,m=S.month,p=prev(m),s=stats(m),c=cum(m),pc=p&&cum(p),days=Math.max(s.n,p?dim(p):0);
-  const top=Math.ceil(Math.max(D.limit,s.end,p?pc.at(-1):0)*1.06/2000)*2000,x=d=>L+(d-1)/(days-1)*(W-L-R),y=v=>H-B-v/top*(H-T-B);
+  const top=Math.ceil(Math.max(s.limit,s.end,p?pc.at(-1):0)*1.06/2000)*2000,x=d=>L+(d-1)/(days-1)*(W-L-R),y=v=>H-B-v/top*(H-T-B);
   const path=(a,n)=>a.slice(1,n+1).map((v,i)=>(i?'L':'M')+x(i+1).toFixed(1)+' '+y(v).toFixed(1)).join('');
   let g='';for(let v=0;v<=top;v+=2000)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v.toLocaleString('en-IN')}</text>`;
   [1,8,15,22,days].forEach(d=>g+=`<text x="${x(d)}" y="${H-6}" text-anchor="${d===1?'start':d===days?'end':'middle'}">${d}</text>`);
-  g+=`<line x1="${L}" x2="${W-R}" y1="${y(D.limit)}" y2="${y(D.limit)}" stroke="var(--soft)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${L+4}" y="${y(D.limit)-7}">Limit ${rs(D.limit)}</text>`;
+  g+=`<line x1="${L}" x2="${W-R}" y1="${y(s.limit)}" y2="${y(s.limit)}" stroke="var(--soft)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${L+4}" y="${y(s.limit)-7}">Limit ${rs(s.limit)}</text>`;
   if(p)g+=`<path d="${path(pc,dim(p))}" fill="none" stroke="var(--ghost)" stroke-width="2" stroke-linejoin="round"/>`+(!s.live||Math.abs(y(pc.at(-1))-y(s.end))>15?`<text x="${x(days)+8}" y="${y(pc.at(-1))+4}">${rs(pc.at(-1))}</text>`:'');
   g+=`<path d="${path(c,s.now)}L${x(s.now)} ${y(0)}L${x(1)} ${y(0)}Z" fill="var(--mark)" opacity=".1"/><path d="${path(c,s.now)}" fill="none" stroke="var(--mark)" stroke-width="2" stroke-linejoin="round"/>`;
   if(s.live)g+=`<path d="M${x(s.now)} ${y(s.spent)}L${x(s.n)} ${y(s.end)}" stroke="var(--mark)" stroke-width="3" stroke-dasharray=".1 6" stroke-linecap="round"/><text class="v" x="${x(days)+8}" y="${y(s.end)+4}">${rs(s.end)}</text>`;
   g+=`<circle cx="${x(s.now)}" cy="${y(s.spent)}" r="5" fill="var(--mark)" stroke="var(--card)" stroke-width="2"/><text class="v" x="${x(s.now)+8}" y="${y(s.spent)+(s.live?20:4)}">${rs(s.spent)}</text><line id="hair" y1="${T}" y2="${H-B}" stroke="var(--ink)" visibility="hidden"/>`;
-  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Running total for ${long(m)}: ${rs(s.spent)} by day ${s.now}, against a limit of ${rs(D.limit)}">${g}</svg><div id="tip" hidden></div>`;
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Running total for ${long(m)}: ${rs(s.spent)} by day ${s.now}, against a limit of ${rs(s.limit)}">${g}</svg><div id="tip" hidden></div>`;
   const svg=el.firstChild,tip=$('tip'),hair=$('hair');
   const off=()=>{tip.hidden=true;hair.setAttribute('visibility','hidden')};
   svg.onpointermove=svg.onpointerdown=e=>{const d=Math.max(1,Math.min(days,Math.round((e.clientX-svg.getBoundingClientRect().left-L)/(W-L-R)*(days-1))+1));
