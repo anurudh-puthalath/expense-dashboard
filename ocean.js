@@ -3,7 +3,7 @@
 // Drawing stops when off screen, and stays still if the device asks for less motion.
 
 const DAY = {
-  sky: '#1a70a6', deep: '#052f50', crest: '170,222,250', glass: 'rgba(3,32,58,.58)', edge: 'rgba(214,240,255,.55)', side: '#04263f',
+  sky: '#14608f', deep: '#052f50', crest: '170,222,250', glass: 'rgba(3,32,58,.58)', edge: 'rgba(214,240,255,.55)', side: '#04263f',
   water: ['#2787bd', '#0a4a78'], top: '#8ed3f2', line: '#e6f7ff',
   gold: ['#ffd166', '#f0a92e'], goldTop: '#fff0c2', goldGlass: '#fbe3a4', goldSide: '#b87a14', goldLine: '#ffffff', ring: '#ffffff',
 };
@@ -68,9 +68,9 @@ export function sea(box, isDark) {
         const y = y0 + Math.sin(x * k + v + n * 2.1) * tall + Math.sin(x * k * 2.7 - v * 1.5 + n) * tall * .35;
         x < 0 ? g.moveTo(x, y) : g.lineTo(x, y);
       }
-      g.strokeStyle = `rgba(${p.crest},.20)`; g.lineWidth = 1.2; g.stroke();
+      g.strokeStyle = `rgba(${p.crest},.16)`; g.lineWidth = 1.2; g.stroke();
       g.lineTo(W + 24, y0 + 90); g.lineTo(-12, y0 + 90); g.closePath();
-      g.fillStyle = fade(g, y0 - tall, y0 + 80, `rgba(${p.crest},.13)`, `rgba(${p.crest},0)`); g.fill();
+      g.fillStyle = fade(g, y0 - tall, y0 + 80, `rgba(${p.crest},.10)`, `rgba(${p.crest},0)`); g.fill();
     }
   });
   return { repaint: a.run, stop: a.stop };
