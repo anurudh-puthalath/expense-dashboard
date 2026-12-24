@@ -2,15 +2,15 @@
 /* critique: the figure and the calendar carry the page; everything below is quiet lists and one chart */
 :root{color-scheme:light dark;
 --font:"Anek Latin",system-ui,sans-serif;
---bg:light-dark(#eef0ee,#111513);--card:light-dark(#fff,#1a201d);--raise:light-dark(#f3f5f3,#242b28);
---ink:light-dark(#17201c,#eaf0ec);--soft:light-dark(#56625c,#a3b0a9);--rule:light-dark(#dfe4e0,#313a36);
+--bg:light-dark(#edf2f6,#0b1219);--card:light-dark(#fff,#141d26);--raise:light-dark(#f1f5f9,#1e2a35);
+--ink:light-dark(#14202b,#e8eff5);--soft:light-dark(#52626f,#a2b2bf);--rule:light-dark(#dbe4eb,#2a3844);
 --band:light-dark(#0b4f7d,#072a45);--band-ink:light-dark(#f3faff,#e6f1f8);--band-soft:light-dark(#cbe6f6,#a9c8dc);
 --tile:light-dark(#1b6596,#123f60);--over:light-dark(#ffd166,#f5c451);--over-ink:light-dark(#1f1a08,#1f1a08);
 --day-ink:#f4fbff;--day-shade:#042440;
 --pill:light-dark(#0b4f7d,#1d5f8c);
---mark:light-dark(#0b7466,#3db8a4);--track:light-dark(#d8ebe7,#21433d);--ghost:light-dark(#8b9791,#75827b);
+--mark:light-dark(#0a6ba8,#4fb0e6);--track:light-dark(#d5e8f4,#1b3d54);--ghost:light-dark(#85949f,#728390);
 --bad:light-dark(#b92c2c,#ff8f85);--bad-track:light-dark(#f7dcda,#4c2623);
---btn:light-dark(#17201c,#eaf0ec);--btn-ink:light-dark(#fff,#17201c)}
+--btn:light-dark(#14202b,#e8eff5);--btn-ink:light-dark(#fff,#14202b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{overflow-x:clip}
