@@ -10,6 +10,7 @@ A view-only page that shows how much is safe to spend each day, reading a Google
 - `sheet.js`: sign-in and reading the Sheet
 - `model.js`: turns Sheet rows into totals, no network or page code
 - `app.js`, `index.html`, `styles.css`, `theme.js`: the page
+- `ocean.js`: the sea calendar (canvas)
 - `sample.js`: demo numbers
 
 ## The Sheet
