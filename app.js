@@ -27,7 +27,6 @@ function stats(m){const n=dim(m),live=m===D.today.slice(0,7),now=live?+D.today.s
 
 const awayNote=m=>{const a=D.awayIn(m);return a.length?`Not in this total: ${a.map(b=>`${b.name} ${rs(b.amount)}`).join(', ')}. ${a.length===1?'It is':'They are'} paid from an account your Sheet doesn't see.`:''};
 function hero(){
-  $('sample').hidden=!demo;
   for(const b of $('switch').children)b.setAttribute('aria-pressed',!!b.dataset.all===S.all);
   if(S.all)heroAll();else heroDay();
 }
@@ -159,8 +158,8 @@ function plot(){
 }
 const ro=new ResizeObserver(()=>plot());
 
-// The Overview turns deep-sea violet while it shows everything.
-function depth(){document.documentElement.toggleAttribute('data-deep',!!D&&S.all&&S.view==='overview');days?.repaint();water?.repaint()}
+// Every tab turns deep-sea violet while the switch is on Everything.
+function depth(){$('sample').hidden=!demo||!D;document.documentElement.toggleAttribute('data-deep',!!D&&S.all);days?.repaint();water?.repaint()}
 function draw(){
   if(!D)return gate();
   depth();
