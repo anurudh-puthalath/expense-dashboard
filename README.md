@@ -2,7 +2,7 @@
 
 A view-only page that shows how much is safe to spend each day, reading a Google Sheet live after you sign in.
 
-**No spending data lives in this repo.** The page asks Google for read-only access, keeps the token in memory, and remembers only the Sheet's link and your light or dark choice in your browser. `sample.js` is made up.
+**No spending data lives in this repo.** The page asks Google for read-only access, and remembers four things in your browser only: the Sheet's link, your light or dark choice, Google's one-hour access token, and Google's id for your account so signing in again needs no typing. Signing out clears the last two. `sample.js` is made up.
 
 ## Files
 

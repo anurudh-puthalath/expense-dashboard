@@ -1,12 +1,29 @@
 // Google sign-in and reading the Sheet. Read-only: nothing here can change it.
-// The access token stays in memory and is gone when the page closes.
+// Google's access token lasts about an hour. It is kept in this browser so reopening the page within that hour just works.
+// After that Google has to hand out a new one, which only its own window can do; knowing who signed in last lets that
+// window close by itself.
 import { CLIENT_ID } from './config.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
-let token = '', expires = 0;
+const store = {
+  get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+  set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} },
+};
+let [token, expires] = [store.get('spend-token'), +store.get('spend-until')];
+function keep(t, until) { token = t; expires = until; store.set('spend-token', t); store.set('spend-until', until ? String(until) : ''); }
 
 export class SheetError extends Error { constructor(kind, message) { super(message); this.kind = kind; } }
 export const signedIn = () => !!token && Date.now() < expires;
+/** Signed in on this browser before, and hasn't signed out since. */
+export const knownUser = () => !!store.get('spend-who');
+
+// Google's id for the account: a number, not the email address.
+async function rememberWho() {
+  try {
+    const r = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: 'Bearer ' + token } });
+    if (r.ok) store.set('spend-who', (await r.json()).sub);
+  } catch (e) {} // only a shortcut: without it Google asks which account
+}
 
 export function sheetIdFrom(link) {
   const m = /\/spreadsheets\/d\/([\w-]{20,})/.exec(link) || /^\s*([\w-]{30,})\s*$/.exec(link);
@@ -24,24 +41,24 @@ export function loadGoogle() {
   });
 }
 
-// Call from a tap: browsers block the sign-in window otherwise.
+// Call from a tap: browsers block the sign-in window otherwise, unless pop-ups are allowed for this page.
 export function signIn() {
   return new Promise((ok, no) => {
     google.accounts.oauth2.initTokenClient({
-      client_id: CLIENT_ID, scope: SCOPE,
+      client_id: CLIENT_ID, scope: 'openid ' + SCOPE, login_hint: store.get('spend-who') || undefined,
       callback: r => {
         if (r.error) return no(new SheetError('denied', 'Google sign-in was refused: ' + r.error));
         if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) return no(new SheetError('denied', 'Tick the Google Sheets box when you sign in, so the page can read your spends.'));
-        token = r.access_token; expires = Date.now() + (r.expires_in - 60) * 1000; ok();
+        keep(r.access_token, Date.now() + (r.expires_in - 60) * 1000); rememberWho(); ok();
       },
-      error_callback: e => no(new SheetError('denied', e.type === 'popup_failed_to_open' ? 'Your browser blocked the Google window. Allow pop-ups for this page and try again.' : 'The Google window closed before you finished signing in.')),
+      error_callback: e => no(new SheetError(e.type === 'popup_failed_to_open' ? 'blocked' : 'denied', e.type === 'popup_failed_to_open' ? 'Your browser blocked the Google window. Allow pop-ups for this page and try again.' : 'The Google window closed before you finished signing in.')),
     }).requestAccessToken({ prompt: '' });
   });
 }
 
 export function signOut() {
   if (token) try { google.accounts.oauth2.revoke(token, () => {}); } catch (e) {}
-  token = ''; expires = 0;
+  keep('', 0); store.set('spend-who', '');
 }
 
 async function get(path) {
@@ -49,7 +66,7 @@ async function get(path) {
   try { r = await fetch('https://sheets.googleapis.com/v4/spreadsheets/' + path, { headers: { Authorization: 'Bearer ' + token } }); }
   catch (e) { throw new SheetError('offline', "Couldn't reach Google Sheets. Check your connection and try again."); }
   if (r.ok) return r.json();
-  if (r.status === 401) { token = ''; throw new SheetError('expired', 'Your sign-in ran out. Sign in again.'); }
+  if (r.status === 401) { keep('', 0); throw new SheetError('expired', 'Your sign-in ran out. Sign in again.'); }
   if (r.status === 404) throw new SheetError('sheet', "That Sheet wasn't found. Check the link.");
   if (r.status === 403) {
     const m = await r.json().catch(() => null);

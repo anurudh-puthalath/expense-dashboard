@@ -1,6 +1,6 @@
 import { CLIENT_ID } from './config.js';
 import { build, counts, daysIn, groupOf, todayIso } from './model.js';
-import { loadGoogle, signIn, signOut, signedIn, sheetIdFrom, read } from './sheet.js';
+import { loadGoogle, signIn, signOut, signedIn, knownUser, sheetIdFrom, read } from './sheet.js';
 import { blocks, level, sea } from './ocean.js';
 import { dive } from './dive.js';
 import { sampleRaw, DEMO_TODAY } from './sample.js';
@@ -175,12 +175,12 @@ const foot=()=>`${D.noFixed?'<p class="notice">The fixed bills list on the Summa
 
 /* Sign-in screen */
 const saved=()=>{try{return localStorage.getItem('spend-sheet')||''}catch(e){return''}};
-let sheetId=saved(), busy='', err='';
+let sheetId=saved(), busy='', err='', tip='', auto=false;
 function gate(){
   depth();
   $('gate').hidden=false;for(const i of['hero','view','tabs','month'])$(i).hidden=true;
   const need=!sheetId,ready=!!CLIENT_ID;
-  $('gate').innerHTML=`<h1>See what you can spend today</h1><p>${ready?'Sign in with Google and this page reads your spend tracker Sheet. It can only read, and your numbers stay between your browser and Google.':'Google sign-in is not set up yet. You can look around with sample numbers.'}</p>${err?`<p class="err" role="alert">${esc(err)}</p>`:''}${ready&&need?'<label for="link">Link to your Sheet<input id="link" type="url" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/..."></label>':''}<div class="act">${ready?`<button class="go" id="in"${busy?' disabled':''}>${busy||'Sign in with Google'}</button>`:''}<button id="demo">Try sample numbers</button>${ready&&!need?'<button id="change">Use another Sheet</button>':''}</div>`;
+  $('gate').innerHTML=`<h1>See what you can spend today</h1><p>${ready?'Sign in with Google and this page reads your spend tracker Sheet. It can only read, and your numbers stay between your browser and Google.':'Google sign-in is not set up yet. You can look around with sample numbers.'}</p>${err?`<p class="err" role="alert">${esc(err)}</p>`:''}${tip?`<p>${esc(tip)}</p>`:''}${ready&&need?'<label for="link">Link to your Sheet<input id="link" type="url" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/..."></label>':''}<div class="act">${ready?`<button class="go" id="in"${busy&&!auto?' disabled':''}>${busy||'Sign in with Google'}</button>`:''}<button id="demo">Try sample numbers</button>${ready&&!need?'<button id="change">Use another Sheet</button>':''}</div>`;
 }
 function show(raw,today){
   D=build(raw,today);
@@ -189,15 +189,19 @@ function show(raw,today){
   $('month').innerHTML=[...MONTHS].reverse().map(m=>`<option value="${m}"${m===S.month?' selected':''}>${long(m)} ${m.slice(0,4)}</option>`).join('');
   err=busy='';route();
 }
-async function load(){
+// byItself: no tap started this, so the browser may block Google's window. That is not an error, just one tap to go.
+async function load(byItself=false){
+  auto=byItself;tip='';
   try{
     if(!signedIn()){if(!window.google?.accounts)await loadGoogle();const p=signIn();busy='Waiting for Google';if(!D)gate();await p}
-    busy='Reading your Sheet';if(!D)gate();
+    auto=false;busy='Reading your Sheet';if(!D)gate();
     const raw=await read(sheetId);
     try{localStorage.setItem('spend-sheet',sheetId)}catch(e){}
     demo=false;loadedAt=new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});show(raw,todayIso());
   }catch(e){
-    busy='';err=e.kind?e.message:'Something went wrong while reading the Sheet.';if(!e.kind)console.error(e);
+    busy='';auto=false;
+    if(byItself&&(e.kind==='blocked'||e.kind==='denied')){if(e.kind==='blocked')tip='To skip this tap next time, allow pop-ups for this page in your browser.';if(!D)gate();return}
+    err=e.kind?e.message:'Something went wrong while reading the Sheet.';if(!e.kind)console.error(e);
     if(e.kind==='sheet'){sheetId='';try{localStorage.removeItem('spend-sheet')}catch(x){}}
     D=null;gate();
   }
@@ -234,7 +238,9 @@ const look=()=>(document.documentElement.hasAttribute('data-deep')?'deep-':'')+(
 const icon=()=>{$('theme').innerHTML=ic(dark()?'sun':'moon');days?.repaint();water?.repaint();$('theme').setAttribute('aria-label',`Switch to ${dark()?'light':'dark'} mode`)};
 mq.addEventListener('change',icon);new MutationObserver(icon).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='link')start()});
+// Reopening the page: carry on without a tap where possible. Phones always block the window, so there it waits for the tap.
+const resume=()=>!!CLIENT_ID&&!!sheetId&&(signedIn()||knownUser()&&matchMedia('(hover:hover)').matches);
 water=sea(document.querySelector('.band'),look);
-icon();gate();
+icon();if(resume())load(!signedIn());else gate();
 // Load Google's script early, so the sign-in window opens straight from the tap.
-if(CLIENT_ID)loadGoogle().catch(e=>{err=e.message;if(!D)gate()});
+if(CLIENT_ID)loadGoogle().catch(e=>{if(D||busy)return;err=e.message;gate()});
