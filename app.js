@@ -171,7 +171,7 @@ function draw(){
   if(S.view==='spends')rows();
   if(S.view==='overview'){plot();ro.observe($('plot'))}
 }
-const foot=()=>`${D.noFixed?'<p class="notice">The fixed bills list on the Summary tab couldn\'t be read, so rent and other bills are counted in your limit. Run setup again in the Sheet to fix it.</p>':''}${D.unread?`<p class="notice">${D.unread} ${D.unread===1?'row':'rows'} in Transactions couldn't be read (missing date or amount), so ${D.unread===1?'it is':'they are'} left out.</p>`:''}<div class="foot"><span>${demo?'You are looking at sample numbers.':`Read from your Sheet at ${loadedAt}.`}</span>${demo?'':'<button class="link" id="refresh">Refresh</button>'}<button class="link" id="out">${demo?'Close the demo':'Sign out'}</button></div>`;
+const foot=()=>`${D.noFixed?'<p class="notice">The fixed bills list on the Summary tab couldn\'t be read, so rent and other bills are counted in your limit. Run setup again in the Sheet to fix it.</p>':''}${D.unread?`<p class="notice">${D.unread} ${D.unread===1?'row':'rows'} in Transactions couldn't be read (missing date or amount), so ${D.unread===1?'it is':'they are'} left out.</p>`:''}<div class="foot"><span>${demo?'You are looking at sample numbers.':`Read from your Sheet at ${loadedAt}.`}</span>${demo?'':'<button class="link" id="refresh">Refresh</button>'}<button class="link" id="out">${demo?'Close the demo':'Sign out'}</button><a class="link" href="privacy.html">Privacy policy</a></div>`;
 
 /* Sign-in screen */
 const saved=()=>{try{return localStorage.getItem('spend-sheet')||''}catch(e){return''}};
@@ -180,7 +180,7 @@ function gate(){
   depth();
   $('gate').hidden=false;for(const i of['hero','view','tabs','month'])$(i).hidden=true;
   const need=!sheetId,ready=!!CLIENT_ID;
-  $('gate').innerHTML=`<h1>See what you can spend today</h1><p>${ready?'Sign in with Google and this page reads your spend tracker Sheet. It can only read, and your numbers stay between your browser and Google.':'Google sign-in is not set up yet. You can look around with sample numbers.'}</p>${err?`<p class="err" role="alert">${esc(err)}</p>`:''}${tip?`<p>${esc(tip)}</p>`:''}${ready&&need?'<label for="link">Link to your Sheet<input id="link" type="url" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/..."></label>':''}<div class="act">${ready?`<button class="go" id="in"${busy&&!auto?' disabled':''}>${busy||'Sign in with Google'}</button>`:''}<button id="demo">Try sample numbers</button>${ready&&!need?'<button id="change">Use another Sheet</button>':''}</div>`;
+  $('gate').innerHTML=`<h1>See what you can spend today</h1><p>${ready?'Sign in with Google and this page reads your spend tracker Sheet. It can only read, and your numbers stay between your browser and Google.':'Google sign-in is not set up yet. You can look around with sample numbers.'}</p>${err?`<p class="err" role="alert">${esc(err)}</p>`:''}${tip?`<p>${esc(tip)}</p>`:''}${ready&&need?'<label for="link">Link to your Sheet<input id="link" type="url" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/..."></label>':''}<div class="act">${ready?`<button class="go" id="in"${busy&&!auto?' disabled':''}>${busy||'Sign in with Google'}</button>`:''}<button id="demo">Try sample numbers</button>${ready&&!need?'<button id="change">Use another Sheet</button>':''}</div><p class="fine"><a href="privacy.html">Privacy policy</a></p>`;
 }
 function show(raw,today){
   D=build(raw,today);

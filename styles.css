@@ -125,6 +125,9 @@ h3{font-size:16px;font-weight:600;margin-top:16px}
 .gate .act button.go{background:var(--band-ink);color:var(--band);border-color:var(--band-ink)}
 .gate button:disabled{opacity:.6;cursor:default}
 .gate .err{background:var(--over);color:var(--over-ink);border-radius:10px;padding:12px 14px;font-size:16px}
+.gate .fine{font-size:15px;margin-top:28px}.fine a{color:inherit;text-underline-offset:3px}
+.policy-top{padding-block:40px 32px}.policy-top p{color:var(--band-soft);margin-top:8px}
+.policy{font-size:17px;line-height:1.55}.policy>*{max-width:68ch}.policy h2{margin-top:32px}.policy p,.policy li{margin-top:10px}.policy ul{list-style:disc;padding-inline-start:22px}.policy .link{white-space:normal}
 .foot{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-top:24px;color:var(--soft);font-size:15px}
 .empty{padding:40px 0;text-align:center}
 [hidden]{display:none!important}

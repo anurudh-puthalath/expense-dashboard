@@ -13,6 +13,7 @@ A view-only page that shows how much is safe to spend each day, reading a Google
 - `ocean.js`: the sea and the calendar blocks (canvas)
 - `dive.js`: the wave that crosses the screen between the two Overview views
 - `sample.js`: demo numbers
+- `privacy.html`: the privacy policy Google asks for
 
 ## The Sheet
 
