@@ -15,18 +15,19 @@
 <script src="theme.js"></script>
 <script type="module" src="app.js"></script>
 </head>
-<body>
-<header class="band"><canvas aria-hidden="true"></canvas><div class="wrap">
-  <div class="top">
+<body class="wet">
+<div class="ocean" id="ocean" aria-hidden="true"><canvas></canvas></div>
+<div class="dock wrap"><div class="top">
     <nav class="tabs" id="tabs" aria-label="Sections" hidden></nav>
     <select class="tool" id="month" aria-label="Month" hidden></select>
     <button class="tool" id="theme" aria-label="Switch to dark mode"></button>
-  </div>
+</div></div>
+<header class="band"><div class="wrap">
   <p class="demo" id="sample" hidden>Sample numbers. This is not your spending.</p>
   <section class="gate" id="gate" aria-live="polite"></section>
   <div class="hero" id="hero" hidden>
-    <div><div class="switch" id="switch" role="group" aria-label="Which spending to show"><button data-all="">Day to day</button><button data-all="1">Everything</button></div><h1 id="h1"></h1><p class="verdict" id="verdict"></p><dl class="facts" id="facts"></dl><p class="sample" id="away"></p></div>
-    <div><div class="sea"><div class="cal" id="cal"></div></div><p class="key" id="key"></p></div>
+    <div><div class="switch" id="switch" role="group" aria-label="Which spending to show"><button data-all="">Day to day</button><button data-all="1">Everything</button></div><h1 id="h1"></h1><p class="verdict" id="verdict"></p><dl class="facts pane" id="facts"></dl><p class="sample" id="away"></p></div>
+    <div class="deck"><div class="slab pane"><div class="sea"><div class="cal" id="cal"></div></div><p class="key" id="key"></p></div></div>
   </div>
 </div></header>
 <main class="wrap" id="view" tabindex="-1" hidden></main>

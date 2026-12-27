@@ -136,7 +136,7 @@ function plotAll(){
   GROUPS.forEach(([k])=>{const low=[...base];seen.forEach(d=>base[d]+=c[d][k]);if(c[s.now][k]>0)g+=`<path class="fill g-${k}" d="M${seen.map(d=>at(d,base[d])).join('L')}L${[...seen].reverse().map(d=>at(d,low[d])).join('L')}Z"/>`});
   if(p)g+=`<path d="M${pc.slice(1).map((v,i)=>at(i+1,v.all)).join('L')}" fill="none" stroke="var(--ghost)" stroke-width="2" stroke-linejoin="round"/>`+(s.now<days-6||Math.abs(y(pc.at(-1).all)-y(c[s.now].all))>15?`<text x="${x(days)+8}" y="${y(pc.at(-1).all)+4}">${rs(pc.at(-1).all)}</text>`:'');
   const end=c[s.now].all,flip=x(s.now)>W-R-70&&s.now<days;
-  g+=`<circle cx="${x(s.now)}" cy="${y(end)}" r="5" fill="var(--ink)" stroke="var(--card)" stroke-width="2"/><text class="v" x="${x(s.now)+(flip?0:8)}" y="${y(end)+(flip?-12:p&&s.now<days?-14:4)}"${flip?' text-anchor="end"':''}>${rs(end)}</text><line id="hair" y1="${T}" y2="${H-B}" stroke="var(--ink)" visibility="hidden"/>`;
+  g+=`<circle cx="${x(s.now)}" cy="${y(end)}" r="5" fill="var(--ink)" stroke="var(--solid)" stroke-width="2"/><text class="v" x="${x(s.now)+(flip?0:8)}" y="${y(end)+(flip?-12:p&&s.now<days?-14:4)}"${flip?' text-anchor="end"':''}>${rs(end)}</text><line id="hair" y1="${T}" y2="${H-B}" stroke="var(--ink)" visibility="hidden"/>`;
   el.innerHTML=`<svg style="height:${H}px" viewBox="0 0 ${W} ${H}" role="img" aria-label="Full running total for ${long(m)}: ${rs(end)} by day ${s.now}. ${GROUPS.map(([k,n])=>`${n} ${rs(c[s.now][k])}`).join(', ')}">${g}</svg><div id="tip" hidden></div>`;
   hover(el,{L,R,T,H,B,W,days,x},d=>(d<=s.now?GROUPS.map(([k,n])=>`<br>${n} ${rs(c[d][k])}`).join('')+`<br><b>Total ${rs(c[d].all)}</b>`:'')+(p&&pc[d]?`<br>${short(p)} total ${rs(pc[d].all)}`:''));
 }
@@ -152,14 +152,14 @@ function plot(){
   if(p)g+=`<path d="${path(pc,dim(p))}" fill="none" stroke="var(--ghost)" stroke-width="2" stroke-linejoin="round"/>`+(!s.live||Math.abs(y(pc.at(-1))-y(s.end))>15?`<text x="${x(days)+8}" y="${y(pc.at(-1))+4}">${rs(pc.at(-1))}</text>`:'');
   g+=`<path d="${path(c,s.now)}L${x(s.now)} ${y(0)}L${x(1)} ${y(0)}Z" fill="var(--mark)" opacity=".1"/><path d="${path(c,s.now)}" fill="none" stroke="var(--mark)" stroke-width="2" stroke-linejoin="round"/>`;
   if(s.live)g+=`<path d="M${x(s.now)} ${y(s.spent)}L${x(s.n)} ${y(s.end)}" stroke="var(--mark)" stroke-width="3" stroke-dasharray=".1 6" stroke-linecap="round"/><text class="v" x="${x(days)+8}" y="${y(s.end)+4}">${rs(s.end)}</text>`;
-  g+=`<circle cx="${x(s.now)}" cy="${y(s.spent)}" r="5" fill="var(--mark)" stroke="var(--card)" stroke-width="2"/><text class="v" x="${x(s.now)+8}" y="${y(s.spent)+(s.live?20:4)}">${rs(s.spent)}</text><line id="hair" y1="${T}" y2="${H-B}" stroke="var(--ink)" visibility="hidden"/>`;
+  g+=`<circle cx="${x(s.now)}" cy="${y(s.spent)}" r="5" fill="var(--mark)" stroke="var(--solid)" stroke-width="2"/><text class="v" x="${x(s.now)+8}" y="${y(s.spent)+(s.live?20:4)}">${rs(s.spent)}</text><line id="hair" y1="${T}" y2="${H-B}" stroke="var(--ink)" visibility="hidden"/>`;
   el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Running total for ${long(m)}: ${rs(s.spent)} by day ${s.now}, against a limit of ${rs(s.limit)}">${g}</svg><div id="tip" hidden></div>`;
   hover(el,{L,R,T,H,B,W,days,x},d=>(d<=s.now?`<br>${short(m)} ${rs(c[d])}`:s.live&&d<=s.n?`<br>At this pace ${rs(s.avg*d)}`:'')+(p&&pc[d]!==undefined?`<br>${short(p)} ${rs(pc[d])}`:''));
 }
 const ro=new ResizeObserver(()=>plot());
 
 // Every tab turns deep-sea violet while the switch is on Everything.
-function depth(){$('sample').hidden=!demo||!D;document.documentElement.toggleAttribute('data-deep',!!D&&S.all);days?.repaint();water?.repaint()}
+function depth(){$('sample').hidden=!demo||!D;$('ocean').dataset.life=D&&S.view==='overview'?'1':'';document.documentElement.toggleAttribute('data-deep',!!D&&S.all);days?.repaint();water?.repaint()}
 function draw(){
   if(!D)return gate();
   depth();
@@ -240,7 +240,9 @@ mq.addEventListener('change',icon);new MutationObserver(icon).observe(document.d
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='link')start()});
 // Reopening the page: carry on without a tap where possible. Phones always block the window, so there it waits for the tap.
 const resume=()=>!!CLIENT_ID&&!!sheetId&&(signedIn()||knownUser()&&matchMedia('(hover:hover)').matches);
-water=sea(document.querySelector('.band'),look);
+water=sea($('ocean'),look);
+// A highlight on each pane of glass that follows the mouse.
+if(matchMedia('(hover:hover)').matches)addEventListener('pointermove',e=>{const g=e.target.closest?.('.card,.pane');if(!g)return;const r=g.getBoundingClientRect();g.style.setProperty('--mx',e.clientX-r.left+'px');g.style.setProperty('--my',e.clientY-r.top+'px')},{passive:true});
 icon();if(resume())load(!signedIn());else gate();
 // Load Google's script early, so the sign-in window opens straight from the tap.
 if(CLIENT_ID)loadGoogle().catch(e=>{if(D||busy)return;err=e.message;gate()});
