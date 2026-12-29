@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { build, counts, fixedFrom, groupOf, nextDue, serialToIso } from '../model.js';
+import { build, byCategory, counts, fixedFrom, groupOf, nextDue, serialToIso } from '../model.js';
 import { sheetIdFrom } from '../sheet.js';
 
 const ser = d => Date.parse(d + 'T00:00:00Z') / 864e5 + 25569;
@@ -84,4 +84,12 @@ test('bills marked as paid elsewhere show in the months they fall in', () => {
   assert.deepEqual(d.awayIn('2026-12').map(b => b.name), ['Fund', 'Undated']);
   assert.deepEqual(d.awayIn('2027-01').map(b => b.name), ['Fund', 'Cover', 'Undated']);
   assert.deepEqual(get([], []).awayIn('2026-12'), []);
+});
+
+test('the pie covers every category in the month and adds up', () => {
+  const d = get([main('2026-12-01', 100, 'A', 'Food'), main('2026-12-02', 900, 'B', 'Rent'), main('2026-12-03', 200, 'C', 'Food'), main('2026-12-04', 60, 'D', 'Fun', true), main('2026-11-04', 70, 'E', 'Fun')], []);
+  const p = byCategory(d.rows, '2026-12');
+  assert.deepEqual(p.list.map(x => [x.name, x.amount]), [['Rent', 900], ['Food', 300]], 'a friend\'s spend is not yours');
+  assert.equal(p.total, 1200); assert.equal(p.list.reduce((t, x) => t + x.part, 0), 1);
+  assert.deepEqual(byCategory(d.rows, '2026-10'), { total: 0, list: [] });
 });

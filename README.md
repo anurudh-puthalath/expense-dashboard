@@ -2,7 +2,7 @@
 
 A view-only page that shows how much is safe to spend each day, reading a Google Sheet live after you sign in.
 
-**No spending data lives in this repo.** The page asks Google for read-only access, and remembers four things in your browser only: the Sheet's link, your light or dark choice, Google's one-hour access token, and Google's id for your account so signing in again needs no typing. Signing out clears the last two. `sample.js` is made up.
+**No spending data lives in this repo.** The page asks Google for read-only access, and remembers these in your browser only: the Sheet's link, your to-dos, your light or dark and menu choices, Google's one-hour access token, and Google's id for your account so signing in again needs no typing. Signing out clears the last two. `sample.js` is made up.
 
 ## Files
 
@@ -12,6 +12,7 @@ A view-only page that shows how much is safe to spend each day, reading a Google
 - `app.js`, `index.html`, `styles.css`, `theme.js`: the page
 - `ocean.js`: the sea and the calendar blocks (canvas)
 - `dive.js`: the wave that crosses the screen between the two Overview views
+- `motion.js`: cards rising in, amounts counting up, the bubbles when the to-do list is done
 - `sample.js`: demo numbers
 - `privacy.html`: the privacy policy Google asks for
 

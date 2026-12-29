@@ -38,6 +38,14 @@ export const counts = r => !r.fixed && !r.bucket;
 /** Every spend is in exactly one group, so the three always add up to the full total. */
 export const groupOf = r => r.bucket ? 'one' : r.fixed ? 'fixed' : 'day';
 
+/** Everything spent in a month by category, biggest first, bills and trips included. */
+export function byCategory(rows, month) {
+  const t = new Map();
+  let total = 0;
+  for (const r of rows) if (r.month === month && r.share > 0) { t.set(r.category, (t.get(r.category) || 0) + r.share); total += r.share; }
+  return { total, list: [...t].sort((a, b) => b[1] - a[1]).map(([name, amount]) => ({ name, amount, part: amount / total })) };
+}
+
 /**
  * The Limits tab has one column per month. Row 1: months. "Overall limit" row, "Left to assign" (a check, skipped),
  * then one row per category. A month with nothing typed uses the last amount before it, or the first one set.

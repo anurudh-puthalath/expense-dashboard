@@ -1,8 +1,9 @@
 import { CLIENT_ID } from './config.js';
-import { build, counts, daysIn, groupOf, todayIso } from './model.js';
+import { build, byCategory, counts, daysIn, groupOf, todayIso } from './model.js';
 import { loadGoogle, signIn, signOut, signedIn, knownUser, sheetIdFrom, read } from './sheet.js';
 import { blocks, level, sea } from './ocean.js';
 import { dive } from './dive.js';
+import { arrive, bubbles, frost } from './motion.js';
 import { sampleRaw, DEMO_TODAY } from './sample.js';
 
 let days=null, water=null, poured='';
@@ -11,7 +12,7 @@ const $=i=>document.getElementById(i), esc=s=>String(s).replace(/[&<>"']/g,c=>'&
 const rs=n=>'₹'+Math.round(n).toLocaleString('en-IN'), sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], LONG=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const mi=m=>+m.slice(5,7)-1, short=m=>MON[mi(m)], long=m=>LONG[mi(m)], dim=m=>daysIn(+m.slice(0,4),mi(m)+1);
-const P={home:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',list:'<path d="M5 6h14M5 12h14M5 18h9"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 5a3.500 3.500 0 010 6.500M18 14.500c2 .8 3.200 2.700 3.500 5.500"/>',flag:'<path d="M5 21V4h13l-3 4.500 3 4.500H5"/>',moon:'<path d="M20 14.500A8.500 8.500 0 019.500 4 8.500 8.500 0 1020 14.500z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300L19 19M5 19l1.700-1.700M17.300 6.700L19 5"/>',
+const P={cross:'<path d="M7 7l10 10M17 7L7 17"/>',home:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',list:'<path d="M5 6h14M5 12h14M5 18h9"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 5a3.500 3.500 0 010 6.500M18 14.500c2 .8 3.200 2.700 3.500 5.500"/>',flag:'<path d="M5 21V4h13l-3 4.500 3 4.500H5"/>',menu:'<path d="M4 5h16v14H4zM9.500 5v14"/>',moon:'<path d="M20 14.500A8.500 8.500 0 019.500 4 8.500 8.500 0 1020 14.500z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300L19 19M5 19l1.700-1.700M17.300 6.700L19 5"/>',
 Food:'<path d="M4 9h16l-1.500 11h-13zM8 9l3-5M16 9l-3-5"/>',Transport:'<rect x="5" y="4" width="14" height="13" rx="3"/><path d="M5 11h14M8 17l-2 3M16 17l2 3"/>',Fun:'<path d="M4 7h16v3.500a1.500 1.500 0 000 3V17H4v-3.500a1.500 1.500 0 000-3zM14 7v10"/>','Personal + products':'<path d="M8 4l-5 3 2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 01-8 0z"/>',Rent:'<path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/>',Utilities:'<path d="M13 3L5 13.500h6L10 21l8-10.500h-6z"/>',Subscriptions:'<path d="M4 12a8 8 0 0114-5l2 2M20 4v5h-5M20 12a8 8 0 01-14 5l-2-2M4 20v-5h5"/>'};
 const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]||P.list}</svg>`;
 const TABS=[['overview','Overview','home'],['spends','Spends','list'],['owed','Owed','people'],['plan','Plan','flag']];
@@ -72,7 +73,7 @@ function cats(m){
   const t={},caps=D.capsOf(m);inB(m).forEach(r=>t[r.category]=(t[r.category]||0)+r.share);
   const names=[...Object.keys(caps),...Object.keys(t).filter(c=>!(c in caps)).sort((a,b)=>t[b]-t[a])];
   if(!names.length)return'<li class="notice">Nothing spent yet this month.</li>';
-  return names.map(c=>{const v=t[c]||0,cap=caps[c],o=cap!==undefined&&v>cap;return`<li><button class="cat${cap===undefined?' plain':''}" data-cat="${esc(c)}">${ic(c)}<span>${esc(c)}</span><span><span class="num">${rs(v)}</span>${cap===undefined?'':` <span class="soft">of ${rs(cap)}</span>`}</span>${cap===undefined?'':`<span class="bar${o?' o':''}"><i style="width:${cap?Math.min(100,v/cap*100):v?100:0}%"></i></span>`}${o?`<small class="bad" style="grid-column:2/-1">${rs(v-cap)} over</small>`:''}</button></li>`}).join('');
+  return names.map(c=>{const v=t[c]||0,cap=caps[c],o=cap!==undefined&&v>cap;return`<li><button class="cat${cap===undefined?' plain':''}" data-cat="${esc(c)}">${ic(c)}<span>${esc(c)}</span><span><span class="num">${rs(v)}</span>${cap===undefined?'':` <span class="soft">of ${rs(cap)}</span>`}</span>${cap===undefined?'':`<span class="bar${o?' o':''}"><i class="fillup" style="width:${cap?Math.min(100,v/cap*100):v?100:0}%"></i></span>`}${o?`<small class="bad" style="grid-column:2/-1">${rs(v-cap)} over</small>`:''}</button></li>`}).join('');
 }
 const capNote=m=>Object.keys(D.capsOf(m)).length?'':'<p class="notice">Add amounts in the Limits tab of your Sheet to see limits here.</p>';
 const outside=m=>{const a=D.rows.filter(r=>r.month===m&&!counts(r)),t=a.filter(r=>r.bucket),f=a.filter(r=>!r.bucket);return`<h3>Not counted in the limit</h3><ul>${[['Fixed bills',f],['Trips and one-offs',t]].filter(x=>x[1].length).map(([n,l])=>`<li><div class="row two"><span>${n}</span><span class="num">${rs(sum(l,r=>r.share))}</span></div></li>`).join('')}</ul>`};
@@ -82,11 +83,11 @@ const bills=()=>{const a=soon();return`<ul>${a.map(b=>`<li><div class="row when"
 const goals=()=>D.goals.length?D.goals.map(g=>{
   const k=g.by?(+g.by.slice(0,4)-+D.today.slice(0,4))*12+mi(g.by)-mi(D.today):0,left=g.want-(g.have||0);
   const say=g.have===null?'Fill in "Saved so far" in the Goals tab.':left<=0?'Done.':!g.by?`${rs(left)} to go.`:k<=0?`${rs(left)} short, and the date is up.`:`Needs ${rs(left/k)} a month to finish by ${long(g.by)} ${g.by.slice(0,4)}.`;
-  return`<div class="goal"><div class="t"><strong>${esc(g.name)}</strong><span><span class="num">${g.have===null?'?':rs(g.have)}</span> <span class="soft">of ${rs(g.want)}</span></span></div><div class="bar"><i style="width:${Math.max(0,Math.min(100,(g.have||0)/g.want*100))}%"></i></div><p>${say}</p></div>`}).join(''):'<p class="notice">Add a goal in the Goals tab of your Sheet.</p>';
+  return`<div class="goal"><div class="t"><strong>${esc(g.name)}</strong><span><span class="num">${g.have===null?'?':rs(g.have)}</span> <span class="soft">of ${rs(g.want)}</span></span></div><div class="bar"><i class="fillup" style="width:${Math.max(0,Math.min(100,(g.have||0)/g.want*100))}%"></i></div><p>${say}</p></div>`}).join(''):'<p class="notice">Add a goal in the Goals tab of your Sheet.</p>';
 const owed=()=>sum(D.friends,f=>f.total), nameOf=f=>f.who||'Name not filled in';
 
 const legendAll=(m,p)=>GROUPS.map(([k,n])=>`<span><i class="sw g-${k}"></i>${n}</span>`).join('')+(p?`<span><i class="g"></i>${long(p)} total</span>`:'');
-const paceAll=(m,p,s)=>{const c=running(fullDays(m)),pc=p&&running(fullDays(p));return`<section class="card w"><div class="head"><h2>How the month added up</h2></div><div class="legend">${legendAll(m,p)}</div><div id="plot"></div>
+const paceAll=(m,p,s)=>{const c=running(fullDays(m)),pc=p&&running(fullDays(p));return`<section class="card wide"><div class="head"><h2>How the month added up</h2></div><div class="legend">${legendAll(m,p)}</div><div id="plot"></div>
 <details class="tbl"><summary>Show as a table</summary><div class="scroll"><table><thead><tr><th>Day</th>${GROUPS.map(g=>`<th>${g[1]}</th>`).join('')}<th>Total</th>${p?`<th>${short(p)} total</th>`:''}</tr></thead><tbody>${c.slice(1).map((v,i)=>`<tr><td>${i+1}</td>${[...GROUPS.map(g=>g[0]),'all'].map(k=>`<td>${i+1<=s.now?rs(v[k]):''}</td>`).join('')}${p?`<td>${pc[i+1]?rs(pc[i+1].all):''}</td>`:''}</tr>`).join('')}</tbody></table></div></details></section>`};
 function splitAll(m){
   const l=inM(m),total=sum(l,r=>r.share);
@@ -95,16 +96,41 @@ function splitAll(m){
   return`<section class="card"><div class="head"><h2>Where it all went</h2><span class="num">${rs(total)}</span></div><div class="split" aria-hidden="true">${part.map(g=>`<i class="g-${g.k}" style="flex:${g.t}"></i>`).join('')}</div>${part.map(g=>`<h3 class="grp"><i class="sw g-${g.k}"></i>${g.n}<span class="soft">${g.t/total<.005?'under 1':Math.round(g.t/total*100)}%</span><span class="num">${rs(g.t)}</span></h3><ul>${g.by.map(([c,v])=>`<li>${g.k==='one'?`<div class="cat plain">${ic(c)}<span>${esc(c)}</span><span class="num">${rs(v)}</span></div>`:`<button class="cat plain" data-cat="${esc(c)}">${ic(c)}<span>${esc(c)}</span><span class="num">${rs(v)}</span></button>`}</li>`).join('')}</ul>`).join('')}</section>`;
 }
 
+// Each category keeps one colour in every month. Twelve colours can't all be told apart by eye, so the list beside
+// the pie runs in the same order as the slices and carries every name and amount.
+const hue=c=>{const all=[...new Set(D.rows.map(r=>r.category))].sort();return`var(--c${all.indexOf(c)%12+1})`};
+const pct=p=>p<.01?'under 1%':Math.round(p*100)+'%';
+function pie(m){
+  const{total,list}=byCategory(D.rows,m);
+  if(!total)return`<section class="card w"><h2>Every category in ${long(m)}</h2><p class="notice">Nothing spent yet this month.</p></section>`;
+  let a=-Math.PI/2;const at=(r,t)=>(100+r*Math.cos(t)).toFixed(2)+' '+(100+r*Math.sin(t)).toFixed(2);
+  const slices=list.map(({name,part})=>{const b=a+part*Math.PI*2,mid=(a+b)/2,d=part>.9999?'M100 6A94 94 0 1 1 99.99 6Z':`M100 100L${at(94,a)}A94 94 0 ${part>.5?1:0} 1 ${at(94,b)}Z`;a=b;
+    return`<g data-slice="${esc(name)}" style="--dx:${(Math.cos(mid)*5).toFixed(1)}px;--dy:${(Math.sin(mid)*5).toFixed(1)}px"><path d="${d}" fill="${hue(name)}"/>${part>=.07?`<text x="${at(part>.9999?0:62,mid).split(' ')[0]}" y="${(+at(part>.9999?0:62,mid).split(' ')[1]+5).toFixed(1)}" text-anchor="middle">${pct(part)}</text>`:''}</g>`}).join('');
+  return`<section class="card w"><div class="head"><h2>Every category in ${long(m)}</h2><span class="num">${rs(total)}</span></div><div class="pie"><svg viewBox="-6 -6 212 212" role="img" aria-label="Pie chart of ${rs(total)} across ${list.length} ${list.length===1?'category':'categories'}. The list beside it has every amount."><mask id="sweep"><circle class="sweep" cx="100" cy="100" r="54" pathLength="1" transform="rotate(-90 100 100)"/></mask><g mask="url(#sweep)">${slices}</g></svg><ul>${list.map(({name,amount,part})=>`<li><button class="slice" data-cat="${esc(name)}" data-slice="${esc(name)}"><i style="background:${hue(name)}"></i><span>${esc(name)}</span><span class="soft">${pct(part)}</span><span class="num">${rs(amount)}</span></button></li>`).join('')}</ul></div><p class="notice">Your share of every spend, bills and trips included.</p></section>`;
+}
+
+// To-dos live in this browser only: the page can read the Sheet but never write to it.
+let typed='',demoTodos=[];
+const todos={get(){if(demo)return demoTodos;try{const a=JSON.parse(localStorage.getItem('spend-todos')||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}},
+  set(a){if(demo)demoTodos=a;else try{localStorage.setItem('spend-todos',JSON.stringify(a))}catch(e){}}};
+const todoList=()=>{const a=todos.get();return a.map((t,i)=>`<li><label class="todo"><input type="checkbox" data-todo="${i}"${t.done?' checked':''}><span>${esc(t.text)}</span></label><button class="gone" data-drop="${i}" aria-label="Delete ${esc(t.text)}">${ic('cross')}</button></li>`).join('')};
+const todoSay=()=>{const a=todos.get(),n=a.filter(t=>!t.done).length;return!a.length?'Nothing here yet.':n?`${n} to go.`:'All done. Enjoy the calm.'};
+const todoCard=()=>`<section class="card third" id="todos"><div class="head"><h2>To-do</h2><button class="link" id="sweepup"${todos.get().some(t=>t.done)?'':' hidden'}>Clear done</button></div><ul id="todolist">${todoList()}</ul><p class="notice" id="todosay" role="status">${todoSay()}</p><form class="add" id="addtodo"><input id="newtodo" maxlength="120" autocomplete="off" placeholder="Cancel a subscription" aria-label="New to-do" value="${esc(typed)}"><button>Add</button></form></section>`;
+function retodo(list){todos.set(list);$('todolist').innerHTML=todoList();todoNote()}
+function todoNote(){$('todosay').textContent=todoSay();$('sweepup').hidden=!todos.get().some(t=>t.done)}
+
 const V={
 overview(){const m=S.month,p=prev(m),s=stats(m);
 return`<div class="grid">
-${S.all?paceAll(m,p,s)+splitAll(m):`<section class="card w"><div class="head"><h2>Spending pace</h2></div><div class="legend"><span><i></i>${long(m)}</span>${s.live?'<span><i class="d"></i>If you keep this pace</span>':''}${p?`<span><i class="g"></i>${long(p)}</span>`:''}</div><div id="plot"></div>
-<details class="tbl"><summary>Show as a table</summary><div class="scroll"><table><thead><tr><th>Day</th><th>${short(m)} total</th>${p?`<th>${short(p)} total</th>`:''}</tr></thead><tbody>${cum(m).slice(1).map((v,i)=>`<tr><td>${i+1}</td><td>${i+1<=s.now?rs(v):''}</td>${p?`<td>${cum(p)[i+1]===undefined?'':rs(cum(p)[i+1])}</td>`:''}</tr>`).join('')}</tbody></table></div></details></section>
-<section class="card"><div class="head"><h2>Category limits</h2></div><ul>${cats(m)}</ul>${capNote(m)}${outside(m)}</section>`}
+${pie(m)}
+${S.all?splitAll(m)+todoCard()+paceAll(m,p,s):`<section class="card"><div class="head"><h2>Category limits</h2></div><ul>${cats(m)}</ul>${capNote(m)}${outside(m)}</section>
+${todoCard()}
+<section class="card wide"><div class="head"><h2>Spending pace</h2></div><div class="legend"><span><i></i>${long(m)}</span>${s.live?'<span><i class="d"></i>If you keep this pace</span>':''}${p?`<span><i class="g"></i>${long(p)}</span>`:''}</div><div id="plot"></div>
+<details class="tbl"><summary>Show as a table</summary><div class="scroll"><table><thead><tr><th>Day</th><th>${short(m)} total</th>${p?`<th>${short(p)} total</th>`:''}</tr></thead><tbody>${cum(m).slice(1).map((v,i)=>`<tr><td>${i+1}</td><td>${i+1<=s.now?rs(v):''}</td>${p?`<td>${cum(p)[i+1]===undefined?'':rs(cum(p)[i+1])}</td>`:''}</tr>`).join('')}</tbody></table></div></details></section>`}
 <section class="card w"><div class="head"><h2>Latest spends</h2><button class="link" data-go="spends">See all</button></div><ul>${D.rows.filter(r=>r.month===m).sort((a,b)=>b.day-a.day).slice(0,5).map(r=>row(r,dateOf(r)+(r.item?', '+r.item:''))).join('')}</ul></section>
 <section class="card"><div class="head"><h2>Coming up</h2><span class="num">${rs(sum(soon(),b=>b.amount))}</span></div>${bills()}</section>
-<section class="card"><div class="head"><h2>Friends owe you</h2><button class="link" data-go="owed">See why</button></div><p class="big">${rs(owed())}</p><ul style="margin-top:8px">${D.friends.slice(0,5).map(f=>`<li><div class="row two"><strong>${esc(nameOf(f))}</strong><span class="num">${rs(f.total)}</span></div></li>`).join('')}</ul></section>
-<section class="card w"><div class="head"><h2>Goals</h2><button class="link" data-go="plan">See plan</button></div>${goals()}</section></div>`},
+<section class="card third"><div class="head"><h2>Friends owe you</h2><button class="link" data-go="owed">See why</button></div><p class="big">${rs(owed())}</p><ul style="margin-top:8px">${D.friends.slice(0,5).map(f=>`<li><div class="row two"><strong>${esc(nameOf(f))}</strong><span class="num">${rs(f.total)}</span></div></li>`).join('')}</ul></section>
+<section class="card wide"><div class="head"><h2>Goals</h2><button class="link" data-go="plan">See plan</button></div>${goals()}</section></div>`},
 spends(){return`<section class="card full"><div class="head"><h2>Spends in ${long(S.month)}</h2></div><div class="filters"><input id="q" type="search" placeholder="Search shop or item" aria-label="Search shop or item" value="${esc(S.q)}"><select id="cat" aria-label="Category"><option value="">All categories</option>${[...new Set(D.rows.filter(r=>r.month===S.month).map(r=>r.category).concat(S.cat||[]))].sort().map(c=>`<option${S.cat===c?' selected':''}>${esc(c)}</option>`).join('')}</select>${S.day?`<button id="clr">Show all days</button>`:''}</div><div id="rows"></div></section>`},
 owed(){return`<div class="grid"><section class="card full"><h2>Friends owe you</h2><p class="big" style="margin-top:8px">${rs(owed())}</p>${D.friends.some(f=>!f.who)?'<p class="notice">Type names in the Friend name column of Transactions to see who owes what. Tick Reimbursed when they pay.</p>':''}</section>${D.friends.map(f=>`<section class="card third"><div class="head"><h2>${esc(nameOf(f))}</h2><span class="num">${rs(f.total)}</span></div><ul>${f.items.map(x=>`<li><div class="row when"><span class="soft">${+x.date.slice(8)} ${short(x.date)}</span><strong>${esc(x.what)}</strong><span class="num">${rs(x.amount)}</span></div></li>`).join('')}</ul></section>`).join('')}</div>`},
 plan(){return`<div class="grid"><section class="card w"><div class="head"><h2>Goals</h2></div>${goals()}</section><section class="card"><div class="head"><h2>Coming up</h2><span class="num">${rs(sum(soon(),b=>b.amount))}</span></div>${bills()}</section></div>`}};
@@ -166,17 +192,31 @@ function draw(){
   $('gate').hidden=true;$('view').hidden=$('tabs').hidden=false;
   $('hero').hidden=S.view!=='overview';
   $('month').hidden=S.view==='owed'||S.view==='plan';
-  $('tabs').innerHTML=TABS.map(([k,n,i])=>`<button data-go="${k}"${S.view===k?' aria-current="page"':''}>${ic(i)}${n}</button>`).join('');
+  if(!$('tabs').firstChild)$('tabs').innerHTML=TABS.map(([k,n,i])=>`<button data-go="${k}" title="${n}">${ic(i)}<span>${n}</span></button>`).join('')+`<button id="fold">${ic('menu')}<span>Close menu</span></button>`;
+  for(const b of $('tabs').children)b.dataset.go===S.view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');
+  document.body.classList.add('in');fold();
   hero();ro.disconnect();$('view').innerHTML=V[S.view]()+foot();
   if(S.view==='spends')rows();
   if(S.view==='overview'){plot();ro.observe($('plot'))}
+  frost($('view').querySelectorAll('.card'));
+  // Only a new view, month or mode makes an entrance; opening a row or adding a to-do doesn't replay it.
+  const now=[S.view,S.month,S.all,loadedAt,demo].join();if(now===shown)return;shown=now;
+  const hot=S.view==='overview'?[...document.querySelectorAll('#hero>div')]:[];
+  arrive([...hot,...$('view').querySelectorAll('.card')],'h1 b,.facts dd,.head .num,.big,.cat .num,.goal .num',$('dive').hidden?0:240);
 }
+let shown='';
+// The side menu: open on wide screens, icons only on narrow ones, unless you chose.
+const roomy=matchMedia('(min-width:1150px)');
+const folded=()=>{let v='';try{v=localStorage.getItem('spend-side')||''}catch(e){}return v?v==='closed':!roomy.matches};
+function fold(){const f=folded(),b=$('fold');document.body.classList.toggle('folded',f);if(!b)return;b.setAttribute('aria-expanded',!f);b.title=f?'Open menu':'Close menu';b.lastElementChild.textContent=b.title}
+roomy.addEventListener('change',fold);
 const foot=()=>`${D.noFixed?'<p class="notice">The fixed bills list on the Summary tab couldn\'t be read, so rent and other bills are counted in your limit. Run setup again in the Sheet to fix it.</p>':''}${D.unread?`<p class="notice">${D.unread} ${D.unread===1?'row':'rows'} in Transactions couldn't be read (missing date or amount), so ${D.unread===1?'it is':'they are'} left out.</p>`:''}<div class="foot"><span>${demo?'You are looking at sample numbers.':`Read from your Sheet at ${loadedAt}.`}</span>${demo?'':'<button class="link" id="refresh">Refresh</button>'}<button class="link" id="out">${demo?'Close the demo':'Sign out'}</button><a class="link" href="privacy.html">Privacy policy</a></div>`;
 
 /* Sign-in screen */
 const saved=()=>{try{return localStorage.getItem('spend-sheet')||''}catch(e){return''}};
 let sheetId=saved(), busy='', err='', tip='', auto=false;
 function gate(){
+  document.body.classList.remove('in');shown='';
   depth();
   $('gate').hidden=false;for(const i of['hero','view','tabs','month'])$(i).hidden=true;
   const need=!sheetId,ready=!!CLIENT_ID;
@@ -217,10 +257,14 @@ function go(v){S.open='';if(location.hash.slice(1)===v){S.view=v;draw()}else loc
 const route=()=>{const h=location.hash.slice(1);S.view=Object.hasOwn(V,h)?h:'overview';draw()};
 addEventListener('hashchange',route);
 document.addEventListener('click',e=>{
+  const g=e.target.closest('g[data-slice]');if(g){S.q='';S.day=0;S.cat=g.dataset.slice;return go('spends')}
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(b.id==='in')start();
-  else if(b.id==='demo'){demo=true;S.month='';show(sampleRaw(),DEMO_TODAY)}
+  else if(b.id==='demo'){demoTodos=[{text:'Ask Asha for the ticket money',done:true},{text:'Recharge phone before the 28th'},{text:'Move savings on the 1st'}];demo=true;S.month='';show(sampleRaw(),DEMO_TODAY)}
   else if(b.id==='change'){sheetId='';err='';gate();$('link').focus()}
+  else if(b.id==='fold'){try{localStorage.setItem('spend-side',folded()?'open':'closed')}catch(x){}fold()}
+  else if(b.id==='sweepup'){retodo(todos.get().filter(t=>!t.done));$('newtodo').focus()}
+  else if(d.drop){retodo(todos.get().filter((_,i)=>i!==+d.drop));$('newtodo').focus()}
   else if(b.id==='refresh')load();
   else if(b.id==='out')leave();
   else if(d.all!==undefined){const all=!!d.all;if(all!==S.all){S.all=all;S.open='';for(const x of $('switch').children)x.setAttribute('aria-pressed',x===b);dive($('dive'),all,draw,[$('hero'),$('view')])}}
@@ -231,8 +275,13 @@ document.addEventListener('click',e=>{
   else if(b.id==='clr'){S.day=0;draw()}
   else if(b.id==='theme'){const t=dark()?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('spend-theme',t)}catch(x){}icon()}
 });
-document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;rows()}});
-document.addEventListener('change',e=>{if(e.target.id==='cat'){S.cat=e.target.value;rows()}if(e.target.id==='month'){S.month=e.target.value;S.day=0;S.open='';draw()}});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id!=='addtodo')return;const v=$('newtodo').value.trim();if(!v)return;typed='';$('newtodo').value='';retodo([...todos.get(),{text:v,done:false}])});
+// A slice and its line in the list light up together, whichever one you point at.
+for(const ev of['pointerover','focusin'])document.addEventListener(ev,e=>{if(e.pointerType==='touch')return;const s=e.target.closest?.('[data-slice]'),box=document.querySelector('.pie');if(!box)return;box.classList.toggle('on',!!s);box.querySelectorAll('[data-slice]').forEach(x=>x.classList.toggle('lit',!!s&&x.dataset.slice===s.dataset.slice))});
+document.addEventListener('input',e=>{if(e.target.id==='newtodo')typed=e.target.value;if(e.target.id==='q'){S.q=e.target.value;rows()}});
+document.addEventListener('change',e=>{
+  const n=e.target.dataset?.todo;if(n!==undefined){const a=todos.get(),was=a.every(t=>t.done);a[n].done=e.target.checked;todos.set(a);todoNote();if(!was&&a.every(t=>t.done))bubbles($('todos'))}
+  if(e.target.id==='cat'){S.cat=e.target.value;rows()}if(e.target.id==='month'){S.month=e.target.value;S.day=0;S.open='';draw()}});
 const mq=matchMedia('(prefers-color-scheme:dark)'),dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':mq.matches};
 const look=()=>(document.documentElement.hasAttribute('data-deep')?'deep-':'')+(dark()?'night':'day');
 const icon=()=>{$('theme').innerHTML=ic(dark()?'sun':'moon');days?.repaint();water?.repaint();$('theme').setAttribute('aria-label',`Switch to ${dark()?'light':'dark'} mode`)};
